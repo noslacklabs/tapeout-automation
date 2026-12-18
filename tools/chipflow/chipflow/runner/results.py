@@ -109,12 +109,17 @@ class BuildResult:
     required_artifacts: tuple[str, ...] = MINIMUM_REQUIRED_ARTIFACTS
     cancelled: bool = False
     signoff_blockers: tuple[str, ...] = ()
+    # The minimum belongs to the implementation target (chipflow.targets); the
+    # default is the SCL C1D target's. Projects can extend it, never shrink it.
+    minimum_checks: tuple[str, ...] = MINIMUM_REQUIRED_CHECKS
+    minimum_artifacts: tuple[str, ...] = MINIMUM_REQUIRED_ARTIFACTS
 
     def __post_init__(self) -> None:
-        # Projects can extend the full-build minimum, never shrink it. Probe and
-        # unit-run execution summaries are deliberately a different result type.
-        object.__setattr__(self, "required_checks", tuple(dict.fromkeys((*MINIMUM_REQUIRED_CHECKS, *self.required_checks))))
-        object.__setattr__(self, "required_artifacts", tuple(dict.fromkeys((*MINIMUM_REQUIRED_ARTIFACTS, *self.required_artifacts))))
+        # Probe and unit-run execution summaries are deliberately a different result type.
+        if not self.minimum_checks or not self.minimum_artifacts:
+            raise ValueError("a target's minimum checks and artifacts cannot be empty")
+        object.__setattr__(self, "required_checks", tuple(dict.fromkeys((*self.minimum_checks, *self.required_checks))))
+        object.__setattr__(self, "required_artifacts", tuple(dict.fromkeys((*self.minimum_artifacts, *self.required_artifacts))))
 
     @property
     def exit_code(self) -> int:

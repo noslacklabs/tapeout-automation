@@ -1,0 +1,245 @@
+"""Validate and build a LibreLane-target project into a retained, hashed run."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import platform
+import re
+import shutil
+import sys
+
+from chipflow import __version__
+from chipflow.runner.execution import atomic_write_json, create_run, run_command, sha256_file
+from chipflow.runner.results import Artifact, BuildResult, CheckResult, CheckStatus, StageResult, StageStatus
+
+from . import checks as llchecks
+from .project import LibreLaneProject, ProjectError, load_project
+from .toolchain import LibreLaneToolchain, ToolchainError, fingerprint, load_toolchain
+
+FLOW_IDS = ("lint", "mapped_netlist", "routing", "layout_xor", "drc", "lvs", "antenna", "power_connectivity",
+            "parasitic_artifact", "parasitic_units", "parasitic_coverage", "timing_coverage", "timing_setup",
+            "timing_hold", "timing_limits")
+_ARTIFACTS = {  # artifacts/<name>: final/<dir>/<file pattern>
+    "chip.gds": ("gds", "{top}.gds"), "chip.def": ("def", "{top}.def"), "chip.lef": ("lef", "{top}.lef"),
+    "chip.nl.v": ("nl", "{top}.nl.v"), "chip.pnl.v": ("pnl", "{top}.pnl.v"), "chip.spice": ("spice", "{top}.spice"),
+    "chip.sdc": ("sdc", "{top}.sdc"),
+}
+
+
+def _art(run_dir: Path, path: Path) -> Artifact:
+    return Artifact(str(path.relative_to(run_dir)), sha256_file(path))
+
+
+def _snapshot(project: LibreLaneProject, run_dir: Path) -> tuple[Artifact, dict[Path, Path]]:
+    rows, mapping = [], {}
+    for source in project.dependencies:
+        target = run_dir / "inputs" / "project" / source.relative_to(project.directory)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        expected = sha256_file(source)
+        shutil.copyfile(source, target)
+        if sha256_file(target) != expected or sha256_file(source) != expected:
+            raise ProjectError(f"input changed while snapshotting: {source}")
+        mapping[source] = target
+        rows.append(dict(original=str(source), snapshot=str(target.relative_to(run_dir)), sha256=expected))
+    manifest = run_dir / "input-manifest.json"
+    atomic_write_json(manifest, rows)
+    atomic_write_json(run_dir / "resolved-project.json", project.to_dict())
+    return _art(run_dir, manifest), mapping
+
+
+def _toolchain_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneToolchain) -> StageResult:
+    stage = run_dir / "stages" / "toolchain"
+    stage.mkdir(parents=True)
+    report = fingerprint(toolchain, project.pdk, need_simulator=bool(project.rtl_tests))
+    path = stage / "fingerprint.json"
+    atomic_write_json(path, report)
+    evidence = (_art(run_dir, path),)
+    if report["errors"]:
+        return StageResult("toolchain", StageStatus.FAILED, (CheckResult("toolchain", CheckStatus.NOT_RUN, "; ".join(report["errors"])),),
+                           evidence, error="; ".join(report["errors"]), failure_kind="infrastructure")
+    check = CheckResult("toolchain", CheckStatus.PASS,
+                        f"LibreLane {toolchain.version}, PDK {project.pdk} @ {toolchain.pdk_commit[:12]}, {len(report['tools'])} tools fingerprinted",
+                        evidence, {"toolchain": sha256_file(toolchain.path)})
+    return StageResult("toolchain", StageStatus.SUCCEEDED, (check,), evidence)
+
+
+def _configuration_stage(run_dir: Path, project: LibreLaneProject, mapping: dict[Path, Path]) -> tuple[StageResult, dict[str, str]]:
+    stage = run_dir / "stages" / "configuration"
+    stage.mkdir(parents=True)
+    sdc = stage / f"{project.top}.sdc"
+    sdc.write_text(project.sdc(), encoding="utf-8")
+    config = stage / "config.json"
+    sources = tuple(str(mapping[s]) for s in project.sources)
+    atomic_write_json(config, project.librelane_config(sources, str(sdc)))
+    inputs = {"sdc": sha256_file(sdc), "config": sha256_file(config), "project": sha256_file(mapping[project.path])}
+    for i, source in enumerate(project.sources):
+        inputs[f"source{i}"] = sha256_file(mapping[source])
+    evidence = (_art(run_dir, config), _art(run_dir, sdc))
+    note = "" if project.qualified_pdk else "; PDK/library pair not yet qualified by a reference build"
+    check = CheckResult("configuration", CheckStatus.PASS,
+                        f"{len(project.inputs)} input and {len(project.outputs)} output constraints, clock {project.clock.port} @ {project.clock.period_ns:g} ns{note}",
+                        evidence, dict(inputs))
+    return StageResult("configuration", StageStatus.SUCCEEDED, (check,), evidence), inputs
+
+
+def _rtl_tests_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneToolchain,
+                     mapping: dict[Path, Path], inputs: dict[str, str]) -> StageResult:
+    if not project.rtl_tests:
+        return StageResult("rtl_tests", StageStatus.SKIPPED,
+                           (CheckResult("rtl_tests", CheckStatus.NOT_RUN, "project declares no verification.rtl_tests"),))
+    stage = run_dir / "stages" / "rtl_tests"
+    stage.mkdir(parents=True)
+    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+    passes = fails = expected = 0
+    logs: list[Path] = []
+    for i, test in enumerate(project.rtl_tests):
+        expected += test.expected_passes
+        binary = stage / f"test{i}.vvp"
+        compile_ = run_command([str(toolchain.simulators["iverilog"]), "-g2012", "-o", str(binary),
+                                *(str(mapping[s]) for s in project.sources), str(mapping[test.testbench])],
+                               stage, 300, env, log_prefix=f"compile{i}")
+        if not compile_.succeeded:
+            return StageResult("rtl_tests", StageStatus.FAILED, (CheckResult("rtl_tests", CheckStatus.NOT_RUN, f"testbench {i} did not compile"),),
+                               error=f"iverilog exit {compile_.returncode}", failure_kind="infrastructure")
+        sim = run_command([str(toolchain.simulators["vvp"]), "-n", str(binary)], stage, 600, env, log_prefix=f"sim{i}")
+        log = Path(sim.stdout_log)
+        logs.append(log)
+        text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+        if not sim.succeeded:
+            return StageResult("rtl_tests", StageStatus.FAILED, (CheckResult("rtl_tests", CheckStatus.NOT_RUN, f"testbench {i} simulation exit {sim.returncode}"),),
+                               error=f"vvp exit {sim.returncode}", failure_kind="infrastructure")
+        test_passes = len(re.findall(r"^PASS:", text, re.M))
+        passes += test_passes
+        fails += len(re.findall(r"^FAIL:", text, re.M))
+        if test_passes == 0 and fails == 0:
+            return StageResult("rtl_tests", StageStatus.FAILED, (CheckResult("rtl_tests", CheckStatus.NOT_RUN, f"testbench {i} printed no PASS/FAIL lines"),),
+                               error="empty test output", failure_kind="infrastructure")
+    evidence = tuple(_art(run_dir, log) for log in logs)
+    ok = fails == 0 and passes == expected
+    check = CheckResult("rtl_tests", CheckStatus.PASS if ok else CheckStatus.FAIL,
+                        f"{passes} PASS, {fails} FAIL, {expected} expected passes", evidence, dict(inputs))
+    return StageResult("rtl_tests", StageStatus.SUCCEEDED if ok else StageStatus.FAILED, (check,), evidence,
+                       failure_kind=None if ok else "design")
+
+
+def _flow_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneToolchain, inputs: dict[str, str]) -> tuple[StageResult, Path]:
+    stage = run_dir / "stages" / "librelane"
+    stage.mkdir(parents=True)
+    config = run_dir / "stages" / "configuration" / "config.json"
+    flow_dir = stage / "runs" / "chipflow"
+    result = run_command([str(toolchain.executable), "--manual-pdk", "--pdk-root", str(toolchain.pdk_root),
+                          "--pdk", project.pdk, "--scl", project.scl, "--run-tag", "chipflow",
+                          "--design-dir", str(stage), str(config)],
+                         stage, project.timeout_seconds, toolchain.env, log_prefix="librelane")
+    logs = tuple(_art(run_dir, Path(p)) for p in (result.stdout_log, result.stderr_log) if Path(p).is_file())
+    if not result.succeeded or not (flow_dir / "final").is_dir():
+        why = "timed out" if result.timed_out else f"exit {result.returncode}" if result.returncode is not None else (result.error or "did not start")
+        return StageResult("librelane", StageStatus.FAILED, tuple(llchecks.not_run(i, f"LibreLane {why}") for i in FLOW_IDS),
+                           logs, error=f"LibreLane {why}; see stages/librelane logs", failure_kind="infrastructure"), flow_dir
+    found = llchecks.assess(run_dir, flow_dir, project, inputs)
+    open_ = [c.id for c in found if c.id in FLOW_IDS and c.status not in (CheckStatus.PASS, CheckStatus.FAIL)]
+    if open_:
+        return StageResult("librelane", StageStatus.FAILED, tuple(found), logs,
+                           error=f"incomplete evidence for {', '.join(open_)}", failure_kind="infrastructure"), flow_dir
+    failed = any(c.status == CheckStatus.FAIL for c in found)
+    return StageResult("librelane", StageStatus.FAILED if failed else StageStatus.SUCCEEDED, tuple(found), logs,
+                       failure_kind="design" if failed else None), flow_dir
+
+
+def _artifact_stage(run_dir: Path, project: LibreLaneProject, flow: StageResult, flow_dir: Path) -> StageResult:
+    if flow.failure_kind == "infrastructure":
+        return StageResult("artifacts", StageStatus.BLOCKED, failed_ancestors=("librelane",))
+    out = run_dir / "artifacts"
+    out.mkdir()
+    final = flow_dir / "final"
+    artifacts = []
+    for name, (folder, pattern) in _ARTIFACTS.items():
+        source = final / folder / pattern.format(top=project.top)
+        if source.is_file() and source.stat().st_size:
+            shutil.copyfile(source, out / name)
+            artifacts.append(_art(run_dir, out / name))
+    for spef in sorted((final / "spef").glob("*/*.spef")):
+        shutil.copyfile(spef, out / f"chip.{spef.parent.name}.spef")
+        artifacts.append(_art(run_dir, out / f"chip.{spef.parent.name}.spef"))
+    missing = [n for n in _ARTIFACTS if not (out / n).is_file()]
+    if missing:
+        return StageResult("artifacts", StageStatus.FAILED, artifacts=tuple(artifacts),
+                           error=f"missing final outputs: {', '.join(missing)}", failure_kind="infrastructure")
+    return StageResult("artifacts", StageStatus.SUCCEEDED, artifacts=tuple(artifacts))
+
+
+def _summary(result: BuildResult, run_dir: Path) -> None:
+    print(f"Build: {run_dir}")
+    for stage in result.stages:
+        for check in stage.checks:
+            print(f"  {check.id}: {check.status.value}" + (f"  ({check.message})" if check.message and check.status != CheckStatus.PASS else ""))
+        if stage.error:
+            print(f"  [{stage.id}] {stage.error}")
+    print(f"Exit {result.exit_code}; signoff_ready false")
+
+
+def build(project_path: Path, toolchain_path: Path, argv: list[str], preflight_only: bool = False) -> int:
+    project = load_project(project_path)
+    toolchain = load_toolchain(toolchain_path)
+    protected = (*project.dependencies, toolchain.path, toolchain.pdk_root, Path(__file__).parents[2])
+    kind = "validation" if preflight_only else "build"
+    started = datetime.now(timezone.utc).isoformat()
+    with create_run(project.build_root, protected) as run:
+        result_path = run.path / "result.json"
+        atomic_write_json(result_path, dict(kind=kind, exit_code=2, complete=False, error="Run has not completed", signoff_ready=False))
+        try:
+            manifest, mapping = _snapshot(project, run.path)
+            shutil.copyfile(toolchain.path, run.path / "toolchain.toml")
+            atomic_write_json(run.path / "resolved-toolchain.json", toolchain.to_dict())
+            stages = [StageResult("snapshot", StageStatus.SUCCEEDED, artifacts=(manifest,))]
+            tool_stage = _toolchain_stage(run.path, project, toolchain)
+            config_stage, inputs = _configuration_stage(run.path, project, mapping)
+            stages += [tool_stage, config_stage]
+            if preflight_only:
+                code = 0 if tool_stage.status == config_stage.status == StageStatus.SUCCEEDED else 2
+                atomic_write_json(result_path, dict(schema_version=1, kind=kind, target="librelane", exit_code=code,
+                                                    complete=code == 0, chip_build="NOT RUN", signoff_ready=False,
+                                                    stages=[_stage_dict(s) for s in stages]))
+                print(f"Validation: {run.path}\n  toolchain: {tool_stage.checks[0].status.value}  configuration: {config_stage.checks[0].status.value}")
+                if tool_stage.error:
+                    print(f"  {tool_stage.error}")
+                return code
+            stages.append(_rtl_tests_stage(run.path, project, toolchain, mapping, inputs))
+            if tool_stage.status == StageStatus.SUCCEEDED:
+                flow, flow_dir = _flow_stage(run.path, project, toolchain, inputs)
+                stages += [flow, _artifact_stage(run.path, project, flow, flow_dir)]
+            else:
+                stages += [StageResult("librelane", StageStatus.BLOCKED, failed_ancestors=("toolchain",)),
+                           StageResult("artifacts", StageStatus.BLOCKED, failed_ancestors=("toolchain",))]
+            blockers = list(llchecks.SIGNOFF_BLOCKERS) + list(project.manual_items)
+            if not project.qualified_pdk:
+                blockers.append(f"{project.pdk}/{project.scl}: no qualified reference build for this PDK and library")
+            result = BuildResult(tuple(stages), required_checks=llchecks.REQUIRED_CHECKS,
+                                 required_artifacts=llchecks.REQUIRED_ARTIFACTS, signoff_blockers=tuple(blockers),
+                                 minimum_checks=llchecks.REQUIRED_CHECKS, minimum_artifacts=llchecks.REQUIRED_ARTIFACTS)
+            data = result.to_dict()
+            data.update(kind=kind, target="librelane", pdk=project.pdk, scl=project.scl, chipflow=__version__,
+                        started=started, finished=datetime.now(timezone.utc).isoformat(), argv=argv,
+                        host=dict(python=sys.version.split()[0], platform=platform.platform()))
+            atomic_write_json(result_path, data)
+            _summary(result, run.path)
+            return result.exit_code
+        except BaseException as error:
+            atomic_write_json(result_path, dict(kind=kind, exit_code=130 if isinstance(error, KeyboardInterrupt) else 2,
+                                                complete=False, error=f"{type(error).__name__}: {error}", signoff_ready=False))
+            raise
+
+
+def _stage_dict(stage: StageResult) -> dict:
+    return json.loads(json.dumps(stage, default=lambda o: o.value if hasattr(o, "value") else o.__dict__))
+
+
+def doctor(toolchain_path: Path, pdk: str) -> int:
+    toolchain = load_toolchain(toolchain_path)
+    report = fingerprint(toolchain, pdk)
+    print(json.dumps(report, indent=2))
+    return 0 if not report["errors"] else 2
+
+
+__all__ = ["build", "doctor", "ProjectError", "ToolchainError"]

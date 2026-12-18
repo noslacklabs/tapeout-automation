@@ -208,6 +208,43 @@ def _print_summary(stages, val_rows) -> None:
             print(f'  First open row: {first_open.id}: {first_open.message}')
 
 
+def _librelane_command(args, argv: list[str]) -> int | None:
+    """Route projects and toolchains of the LibreLane target; None means the SCL path."""
+    from .targets import LIBRELANE, TargetError, project_target, toolchain_target
+    try:
+        if args.command == 'doctor':
+            if toolchain_target(args.toolchain) != LIBRELANE:
+                return None
+            from .targets.librelane.build import doctor as librelane_doctor
+            return librelane_doctor(args.toolchain, args.pdk)
+        if project_target(args.project) != LIBRELANE:
+            return None
+        from .targets.librelane import build as ll
+        from .targets.librelane.project import load_project as load_ll_project
+        if args.command == 'validate':
+            if args.structure_only or not args.toolchain:
+                project = load_ll_project(args.project)
+                code = 0 if args.structure_only else 2
+                report = dict(schema_version=1, kind='structural-validation', target=LIBRELANE, structure='PASS',
+                              project=project.to_dict(), full_validation='NOT RUN', exit_code=code, signoff_ready=False)
+                if args.json:
+                    atomic_write_json(args.json, report)
+                print(json.dumps(report, indent=2, ensure_ascii=True))
+                if code:
+                    print("chipflow: full validation needs --toolchain", file=sys.stderr)
+                return code
+            return ll.build(args.project, args.toolchain, argv, preflight_only=True)
+        return ll.build(args.project, args.toolchain, argv, preflight_only=args.preflight_only)
+    except TargetError as error:
+        print(f'chipflow: {error}', file=sys.stderr)
+        return 2
+    except ValueError as error:  # ProjectError / ToolchainError of the LibreLane target
+        if type(error).__module__.startswith('chipflow.targets.librelane'):
+            print(f'chipflow: {error}', file=sys.stderr)
+            return 2
+        raise
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='chipflow', description='Private development foundation; physical-flow adapters are not yet qualified.')
     parser.add_argument('--version', action='version', version=__version__)
@@ -216,6 +253,7 @@ def main(argv: list[str] | None = None) -> int:
     env_parser.add_argument('--toolchain', type=Path, required=True)
     env_parser.add_argument('--run-root', type=Path)
     env_parser.add_argument('--probe', action='store_true')
+    env_parser.add_argument('--pdk', default='ihp-sg13g2', help='PDK to check (LibreLane toolchains only)')
     validate = commands.add_parser('validate', help='validate project syntax, elaborated RTL, constraints and pad mapping')
     validate.add_argument('project', type=Path)
     validate.add_argument('--structure-only', action='store_true', help='explicitly limit success to structural schema/path checks')
@@ -228,6 +266,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     effective_argv = list(sys.argv[1:] if argv is None else argv)
     try:
+        librelane = _librelane_command(args, effective_argv)
+        if librelane is not None:
+            return librelane
         if args.command == 'doctor':
             toolchain = load_toolchain(args.toolchain)
             build_root = args.run_root or toolchain.path.parent / 'runs'

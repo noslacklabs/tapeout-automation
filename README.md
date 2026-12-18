@@ -1,6 +1,13 @@
 # Tapeout Automation
 
-`chipflow` is a generic, provenance-first chip automation engine. It takes a chip project—RTL, `chip.toml`, `pads.toml` and constraints—and produces a reproducible build, physical artifacts and an evidence manifest retaining inputs, logs, hashes and structured results. Supported designs use the shared engine without chip-specific engine edits. The first supported technology profile is **SCL C1D 1.2 µm on the 2×2 mm frame**; S8 is the reference project used to exercise it.
+`chipflow` is a generic, provenance-first chip automation engine. It takes a chip project—RTL, `chip.toml`, `pads.toml` and constraints—and produces a reproducible build, physical artifacts and an evidence manifest retaining inputs, logs, hashes and structured results. Supported designs use the shared engine without chip-specific engine edits. A project picks an implementation **target** (a PDK plus the flow that implements it) with `technology.id`:
+
+| Target | PDK and flow | Reference project | Status |
+|---|---|---|---|
+| `scl_c1d` | SCL C1D 1.2 µm, 2×2 mm frame; chipflow's own Yosys/OpenROAD/KLayout stages | [S8](projects/s8) | Physical flow, DRC, LVS, presubmit; STA/simulation adapters open (build exits 2) |
+| `librelane` | [LibreLane](https://github.com/librelane/librelane) 3.0.19 on IHP SG13G2 (sky130/gf180 accepted, unqualified) | [counter-ihp](projects/counter-ihp) | Full build exits 0: DRC, LVS, antenna, STA over 3 corners, SPEF, RTL tests. See [LibreLane target](docs/librelane-target.md) |
+
+The rest of this page describes the SCL target; S8 is the reference project used to exercise it.
 
 ---
 

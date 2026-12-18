@@ -1,5 +1,7 @@
 # Implementation checkpoint — 9 November 2026
 
+**18 December 2026:** a second implementation target, `librelane`, runs LibreLane 3.0.19 on IHP SG13G2 and judges its reports with chipflow checks. The public `counter-ihp` project builds with exit 0; see [LibreLane target](librelane-target.md). The SCL target below is unchanged.
+
 **Milestones 1, 2 and the documented S8 physical-flow scope of 3 are complete. Milestone 4 is in progress: its DRC, LVS and
 presubmission adapters are done ([progress](milestone-4.md), 10 November 2026); timing, simulation and reporting are open.** The v0.1 release
 and reusable verification qualification remain future work.

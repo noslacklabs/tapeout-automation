@@ -1,0 +1,29 @@
+# Example toolchain for the LibreLane target. Copy to toolchains/local.librelane.toml
+# (ignored by git) and fill in your paths. Nothing is taken from your shell's PATH:
+# LibreLane finds Yosys, OpenROAD, Magic, Netgen, KLayout and Verilator only on
+# environment.path, and `chipflow doctor` fingerprints each one.
+schema_version = 1
+kind = "librelane"
+
+[librelane]
+executable = "/opt/eda/librelane-venv/bin/librelane"
+version = "3.0.19"
+
+[pdk]
+# A git checkout of https://github.com/IHP-GmbH/IHP-Open-PDK at the commit
+# LibreLane 3.0.19 pins in librelane/pdk_hashes.yaml. Must be clean.
+root = "/opt/eda/IHP-Open-PDK"
+commit = "c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c"
+
+[environment]
+# The LibreLane venv's bin first (its python3 runs the KLayout report scripts),
+# then the EDA tool bin directories, then the system.
+path = ["/opt/eda/librelane-venv/bin", "/opt/eda/tools/bin", "/usr/bin", "/bin"]  # tools dir holds yosys, openroad, magic, netgen, klayout, verilator, ruby
+# Optional. Needed when the tools embed a Python that must see the venv's packages.
+ld_library_path = []
+pythonpath = []
+
+[simulator]
+# Optional; required when a project declares verification.rtl_tests.
+iverilog = "/usr/bin/iverilog"
+vvp = "/usr/bin/vvp"

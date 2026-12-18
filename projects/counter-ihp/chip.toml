@@ -1,0 +1,48 @@
+# Public example for the LibreLane target on IHP SG13G2.
+# Clock is deliberately not called "clk"; there is no SCK, RAM or pad ring.
+schema_version = 1
+
+[project]
+name = "counter-ihp"
+top = "counter"
+sources = ["rtl/counter.v"]
+parameters = { WIDTH = 8 }
+
+[technology]
+id = "librelane"
+pdk = "ihp-sg13g2"
+scl = "sg13g2_stdcell"
+mode = "development"
+
+[clock]
+port = "tick"
+period_ns = 20.0
+transition_ns = 0.15
+uncertainty_ns = 0.25
+
+[reset]
+port = "rst_n"
+kind = "synchronous"
+active = "low"
+
+[io]
+input_transition_ns = 0.2
+inputs = [
+    { port = "rst_n", min_ns = 1.0, max_ns = 4.0 },
+    { port = "en", min_ns = 1.0, max_ns = 4.0 },
+]
+outputs = [
+    { port = "count", width = 8, min_ns = 1.0, max_ns = 4.0, load_pf = 0.006 },
+    { port = "wrap", min_ns = 1.0, max_ns = 4.0, load_pf = 0.006 },
+]
+
+[floorplan]
+die_um = [120.0, 120.0]
+target_density_pct = 50.0
+
+[verification]
+rtl_tests = [{ testbench = "tb/counter_tb.v", expected_passes = 4 }]
+
+[build]
+root = "builds"
+timeout_seconds = 3600.0
