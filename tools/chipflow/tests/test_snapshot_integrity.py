@@ -12,7 +12,7 @@ from chipflow.config import load_project
 from chipflow.runner.execution import sha256_file
 from chipflow.runner.results import CheckStatus
 from chipflow.runner.snapshot import load_snapshot_manifest
-from chipflow.technologies.profile import load_profile
+from chipflow.targets.scl_c1d.profile import load_profile
 from chipflow.toolchain import load_toolchain
 from chipflow.validation import validate_project_configuration
 from test_pads import make_s8_design

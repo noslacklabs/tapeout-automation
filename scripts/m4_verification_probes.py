@@ -24,10 +24,10 @@ sys.path.insert(0, str(ROOT / "tools/chipflow"))
 from chipflow.config import load_project
 from chipflow.runner.execution import atomic_write_json, execute_stages, sha256_file
 from chipflow.runner.results import Artifact, StageResult, StageStatus
-from chipflow.stages.drc import drc_stage
-from chipflow.stages.lvs import lvs_stage
-from chipflow.stages.presubmit import presubmit_stage
-from chipflow.technologies.profile import load_profile
+from chipflow.targets.scl_c1d.stages.drc import drc_stage
+from chipflow.targets.scl_c1d.stages.lvs import lvs_stage
+from chipflow.targets.scl_c1d.stages.presubmit import presubmit_stage
+from chipflow.targets.scl_c1d.profile import load_profile
 from chipflow.toolchain import load_toolchain
 
 # name: (layout, schematic or None for the build's own, adapter, expected check status, failure kind)

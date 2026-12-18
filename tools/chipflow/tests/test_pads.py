@@ -7,7 +7,7 @@ import unittest
 from chipflow.config.pads import PadError, build_pad_plan, load_pad_map, validate_pads
 from chipflow.runner.results import CheckStatus
 from chipflow.stages.design_model import Design, PortInfo
-from chipflow.technologies.profile import load_profile
+from chipflow.targets.scl_c1d.profile import load_profile
 
 S8_PADS_TOML = '''schema_version = 1
 frame = "scl-c1d-2mm"

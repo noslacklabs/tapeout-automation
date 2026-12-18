@@ -7,6 +7,8 @@
 | `scl_c1d` | SCL C1D 1.2 µm, 2×2 mm frame; chipflow's own Yosys/OpenROAD/KLayout stages | [S8](projects/s8) | Physical flow, DRC, LVS, presubmit; STA/simulation adapters open (build exits 2) |
 | `librelane` | [LibreLane](https://github.com/librelane/librelane) 3.0.19 on IHP SG13G2 (sky130/gf180 accepted, unqualified) | [counter-ihp](projects/counter-ihp) | Full build exits 0: DRC, LVS, antenna, STA over 3 corners, SPEF, RTL tests. See [LibreLane target](docs/librelane-target.md) |
 
+Each target lives in `tools/chipflow/chipflow/targets/<id>/`. The SCL target keeps its process profile (pad frame, layers, vias, rails, assembly and P&R values) and its stages there; the shared engine (project contract, runner, result contract, elaboration and netlist checks) is in `config/`, `runner/` and `stages/`.
+
 The rest of this page describes the SCL target; S8 is the reference project used to exercise it.
 
 ---
@@ -115,7 +117,7 @@ flowchart TD
 
 The current SCL profile provides a fixed 2000 µm × 2000 µm boundary with 16 peripheral pad sites (12 configurable signal pads and 4 dedicated power pads: 2× `PVDD01`, 2× `PVSS01`). Its standard-cell allowlist contains 24 cells. Standard cells are organized in horizontal rows with M1 power rails and M2 top/bottom power distribution rings. These are technology-profile properties, rather than requirements of every chip automation engine.
 
-The pad-frame schematic below follows the [checked-in profile](tools/chipflow/chipflow/technologies/scl_c1d/profile-0.1.0.toml). Signal cell choices and port assignments come from each project's `pads.toml`; S8's SCK gate and CTS hook belong to its project configuration.
+The pad-frame schematic below follows the [checked-in profile](tools/chipflow/chipflow/targets/scl_c1d/profile-0.1.0.toml). Signal cell choices and port assignments come from each project's `pads.toml`; S8's SCK gate and CTS hook belong to its project configuration.
 
 ```mermaid
 flowchart TB

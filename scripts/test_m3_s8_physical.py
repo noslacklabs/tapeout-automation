@@ -16,11 +16,11 @@ sys.path.insert(0, str(repo_root / "tools/chipflow"))
 from chipflow.cli import snapshot_project, _validation_stages
 from chipflow.config import load_project
 from chipflow.runner.execution import atomic_write_json, execute_stages
-from chipflow.stages.assembly import assembly_stage
-from chipflow.stages.pnr import pnr_stage
-from chipflow.stages.synthesis import synthesis_stage
-from chipflow.stages.technology import technology_stage
-from chipflow.technologies.profile import load_profile
+from chipflow.targets.scl_c1d.stages.assembly import assembly_stage
+from chipflow.targets.scl_c1d.stages.pnr import pnr_stage
+from chipflow.targets.scl_c1d.stages.synthesis import synthesis_stage
+from chipflow.targets.scl_c1d.stages.technology import technology_stage
+from chipflow.targets.scl_c1d.profile import load_profile
 from chipflow.toolchain import load_toolchain
 
 

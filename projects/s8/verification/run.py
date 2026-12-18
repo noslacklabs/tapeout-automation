@@ -29,7 +29,7 @@ from chipflow.config import load_project
 from chipflow.runner.execution import atomic_write_json, run_command, sha256_file
 from chipflow.toolchain import doctor, load_toolchain, verify_file
 from m1_collect import drc_evidence, lvs_evidence, xunit_evidence, proof_evidence, extraction_evidence
-from chipflow.stages.def_model import read_def
+from chipflow.targets.scl_c1d.stages.def_model import read_def
 
 
 def read(path):

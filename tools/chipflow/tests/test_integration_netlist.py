@@ -13,7 +13,7 @@ import unittest
 from chipflow.runner.execution import run_command, sha256_file
 from chipflow.runner.results import CheckStatus
 from chipflow.stages.netlist_checks import check_mapped_netlist
-from chipflow.technologies.profile import load_profile
+from chipflow.targets.scl_c1d.profile import load_profile
 from chipflow.toolchain import load_toolchain, verify_file
 
 

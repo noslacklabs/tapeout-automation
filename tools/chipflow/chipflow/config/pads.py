@@ -11,7 +11,7 @@ from typing import Any, Mapping, Sequence
 from chipflow.config.project import ConfigError
 from chipflow.runner.results import CheckStatus
 from chipflow.stages.design_model import Design
-from chipflow.technologies.profile import ProcessProfile
+from chipflow.targets.scl_c1d.profile import ProcessProfile
 
 
 class PadError(ConfigError):

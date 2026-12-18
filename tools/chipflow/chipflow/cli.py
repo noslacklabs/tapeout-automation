@@ -20,16 +20,16 @@ from .runner.results import (
     Artifact, BuildResult, CheckResult, CheckStatus, StageResult, StageStatus,
     MINIMUM_REQUIRED_CHECKS, MINIMUM_REQUIRED_ARTIFACTS,
 )
-from .stages.assembly import assembly_stage
+from .targets.scl_c1d.stages.assembly import assembly_stage
 from .stages.design_model import load_design
-from .stages.drc import drc_stage
+from .targets.scl_c1d.stages.drc import drc_stage
 from .stages.elaboration import elaboration_stage
-from .stages.lvs import lvs_stage
-from .stages.pnr import pnr_stage
-from .stages.presubmit import presubmit_stage
-from .stages.synthesis import synthesis_stage
-from .stages.technology import technology_stage
-from .technologies.profile import load_profile
+from .targets.scl_c1d.stages.lvs import lvs_stage
+from .targets.scl_c1d.stages.pnr import pnr_stage
+from .targets.scl_c1d.stages.presubmit import presubmit_stage
+from .targets.scl_c1d.stages.synthesis import synthesis_stage
+from .targets.scl_c1d.stages.technology import technology_stage
+from .targets.scl_c1d.profile import load_profile
 from .toolchain import Toolchain, ToolchainError, doctor, load_toolchain
 from .validation import validate_project_configuration
 
@@ -87,7 +87,7 @@ def write_run_manifest(
     end_time: str,
     argv: list[str],
 ) -> Artifact:
-    profile_path = Path(str(importlib.resources.files("chipflow").joinpath("technologies/scl_c1d/profile-0.1.0.toml")))
+    profile_path = Path(str(importlib.resources.files("chipflow").joinpath("targets/scl_c1d/profile-0.1.0.toml")))
     profile_hash = sha256_file(profile_path)
     manifest_path = run_dir / "input-manifest.json"
     manifest_hash = sha256_file(manifest_path)

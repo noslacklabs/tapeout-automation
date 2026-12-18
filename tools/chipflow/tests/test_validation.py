@@ -9,7 +9,7 @@ from chipflow.config import ConfigError, load_project
 from chipflow.config.pads import PadConfig, PadSlotConfig
 from chipflow.runner.results import CheckStatus, RELEASE_REQUIRED_CHECKS
 from chipflow.stages.design_model import Design, PortInfo
-from chipflow.technologies.profile import load_profile
+from chipflow.targets.scl_c1d.profile import load_profile
 from chipflow.validation import validate_project_configuration
 
 

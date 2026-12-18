@@ -18,12 +18,12 @@ from unittest import mock
 
 from chipflow.runner.execution import StageSpec, execute_stages, sha256_file
 from chipflow.runner.results import Artifact, CheckStatus, StageResult, StageStatus
-from chipflow.stages import lvs as lvs_module, presubmit as presubmit_module
-from chipflow.stages.drc import deck_categories, drc_stage, flat_deck, read_drc_report
+from chipflow.targets.scl_c1d.stages import lvs as lvs_module, presubmit as presubmit_module
+from chipflow.targets.scl_c1d.stages.drc import deck_categories, drc_stage, flat_deck, read_drc_report
 from chipflow.stages.evidence import EvidenceError
-from chipflow.stages.lvs import lvs_stage, lvs_verdict
-from chipflow.stages.presubmit import EXPECTED_ROWS, presubmit_stage, presubmit_verdict, submission_name
-from chipflow.technologies.profile import load_profile
+from chipflow.targets.scl_c1d.stages.lvs import lvs_stage, lvs_verdict
+from chipflow.targets.scl_c1d.stages.presubmit import EXPECTED_ROWS, presubmit_stage, presubmit_verdict, submission_name
+from chipflow.targets.scl_c1d.profile import load_profile
 from chipflow.toolchain import PdkFile, Tool, Toolchain
 
 TOP = "OS0000"

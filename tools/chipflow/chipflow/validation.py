@@ -12,7 +12,7 @@ from chipflow.runner.execution import atomic_write_json, sha256_file
 from chipflow.runner.results import Artifact, CheckResult, CheckStatus
 from chipflow.runner.snapshot import load_snapshot_manifest, verified_snapshot_file
 from chipflow.stages.design_model import Design
-from chipflow.technologies.profile import ProcessProfile
+from chipflow.targets.scl_c1d.profile import ProcessProfile
 
 
 @dataclass(frozen=True)
