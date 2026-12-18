@@ -1,6 +1,6 @@
 # Implementation checkpoint — 9 November 2026
 
-**18 December 2026:** a second implementation target, `librelane`, runs LibreLane 3.0.19 on IHP SG13G2 and judges its reports with chipflow checks. The public `counter-ihp` project builds with exit 0; see [LibreLane target](librelane-target.md). The SCL target below is unchanged in behaviour; its stages and profile moved to `chipflow/targets/scl_c1d/`, and the frame, layer, rail, assembly and P&R values its scripts carried as literals now come from the profile (equivalence tests against b7bc524 in `tests/test_scl_target.py`).
+**18 December 2026:** a second implementation target, `librelane`, runs LibreLane 3.0.19 on IHP SG13G2 and judges its reports with chipflow checks. The public `counter-ihp` project builds with exit 0; see [LibreLane target](librelane-target.md). The SCL target below is unchanged in behaviour; its stages and profile moved to `chipflow/targets/scl_c1d/`, and the frame, layer, rail, assembly and P&R values its scripts carried as literals now come from the profile (equivalence tests against b7bc524 in `tests/test_scl_target.py`). Shared parasitic, STA and SDF checks (`chipflow/signoff`, [details](signoff-checks.md)) now serve both targets; on SCL they add `extraction` and `sta` stages that still need a run on the kit.
 
 **Milestones 1, 2 and the documented S8 physical-flow scope of 3 are complete. Milestone 4 is in progress: its DRC, LVS and
 presubmission adapters are done ([progress](milestone-4.md), 10 November 2026); timing, simulation and reporting are open.** The v0.1 release

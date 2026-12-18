@@ -3,7 +3,7 @@
 The toolchain file gives the LibreLane executable, the exact PDK checkout and
 the complete environment the flow runs in. Nothing is discovered from the
 caller's PATH: LibreLane finds Yosys, OpenROAD, Magic, Netgen, KLayout,
-Verilator and Ruby only through the configured search path, and each is fingerprinted.
+Verilator, Ruby and OpenSTA only through the configured search path, and each is fingerprinted.
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ FLOW_TOOLS = {
     "klayout": (("-v",), None),
     "verilator": (("--version",), None),
     "ruby": (("--version",), None),
+    "sta": (("-version",), None),
 }
 SIMULATION_TOOLS = ("iverilog", "vvp")
 

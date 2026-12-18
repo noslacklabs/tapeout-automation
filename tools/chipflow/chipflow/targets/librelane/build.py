@@ -13,13 +13,15 @@ from chipflow import __version__
 from chipflow.runner.execution import atomic_write_json, create_run, run_command, sha256_file
 from chipflow.runner.results import Artifact, BuildResult, CheckResult, CheckStatus, StageResult, StageStatus
 
+from chipflow.signoff import spef, sta
+from chipflow.signoff.evidence import Evidence, not_run
+
 from . import checks as llchecks
-from .project import LibreLaneProject, ProjectError, load_project
+from .project import STA_CORNERS, LibreLaneProject, ProjectError, load_project
 from .toolchain import LibreLaneToolchain, ToolchainError, fingerprint, load_toolchain
 
-FLOW_IDS = ("lint", "mapped_netlist", "routing", "layout_xor", "drc", "lvs", "antenna", "power_connectivity",
-            "parasitic_artifact", "parasitic_units", "parasitic_coverage", "timing_coverage", "timing_setup",
-            "timing_hold", "timing_limits")
+FLOW_IDS = llchecks.FLOW_IDS
+SIGNOFF_IDS = (*spef.IDS, *sta.TIMING_IDS, "sdf_min", "sdf_typ", "sdf_max")
 _ARTIFACTS = {  # artifacts/<name>: final/<dir>/<file pattern>
     "chip.gds": ("gds", "{top}.gds"), "chip.def": ("def", "{top}.def"), "chip.lef": ("lef", "{top}.lef"),
     "chip.nl.v": ("nl", "{top}.nl.v"), "chip.pnl.v": ("pnl", "{top}.pnl.v"), "chip.spice": ("spice", "{top}.spice"),
@@ -147,6 +149,52 @@ def _flow_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneTo
                        failure_kind="design" if failed else None), flow_dir
 
 
+def _signoff_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneToolchain, flow: StageResult,
+                   flow_dir: Path, inputs: dict[str, str]) -> StageResult:
+    """chipflow's own SPEF and STA checks on the flow's outputs, shared with every target."""
+    if flow.failure_kind == "infrastructure":
+        return StageResult("signoff", StageStatus.BLOCKED, tuple(not_run(i, "LibreLane did not finish") for i in SIGNOFF_IDS),
+                           failed_ancestors=("librelane",))
+    stage = run_dir / "stages" / "signoff"
+    stage.mkdir(parents=True)
+    final = flow_dir / "final"
+    ev = Evidence(run_dir, inputs)
+    def_file = final / "def" / f"{project.top}.def"
+    nets = llchecks.routed_nets(def_file) if def_file.is_file() else None
+    spefs = sorted((final / "spef").glob("*/*.spef")) if (final / "spef").is_dir() else []
+    checks, parsed = spef.check_spef(ev, spefs, project.top, nets, [def_file] if def_file.is_file() else [])
+    corners_def = STA_CORNERS.get(project.pdk)
+    executable = shutil.which("sta", path=":".join(toolchain.search_path))
+    netlist = final / "nl" / f"{project.top}.nl.v"
+    sdc = run_dir / "stages" / "configuration" / f"{project.top}.sdc"
+    if not corners_def or not executable or not netlist.is_file() or len(spefs) != 1 or parsed[spefs[0]]["problems"]:
+        why = ("no STA corners defined for " + project.pdk) if not corners_def else "OpenSTA not on the toolchain path" if not executable \
+            else "final netlist missing" if not netlist.is_file() else f"expected one SPEF, found {len(spefs)} usable"
+        checks += [not_run(i, why) for i in (*sta.TIMING_IDS, "sdf_min", "sdf_typ", "sdf_max")]
+        return StageResult("signoff", StageStatus.FAILED, tuple(checks), error=why, failure_kind="infrastructure")
+    lib_dir = toolchain.pdk_root / project.pdk / "libs.ref" / project.scl / "lib"
+    corners = tuple(sta.StaCorner(name, kind, (lib_dir / f"{project.scl}_{name}.lib",), spefs[0]) for name, kind in corners_def)
+    runs = sta.run_sta(stage, Path(executable), toolchain.env, project.top, netlist, sdc, corners,
+                       timeout_s=project.timeout_seconds)
+    declared_in = {b for row in project.inputs for b in row.bits}
+    declared_out = {b for row in project.outputs for b in row.bits}
+    checks += sta.assess_sta(ev, runs, project.clock.port, project.clock.period_ns, declared_in, declared_out,
+                             f"raw OpenRCX ({spefs[0].parent.name}) for all corners")
+    summaries = {c.name: sta.read_summary(folder) for c, _, folder in runs}
+    checks.append(llchecks.crosscheck(ev, final / "metrics.json", checks, summaries))
+    checks.append(CheckResult("parasitic_validation", CheckStatus.MANUAL,
+                              "extraction uses the PDK's OpenRCX rules without independent correlation"))
+    evidence = tuple(ev.art(folder / name) for _, _, folder in runs for name in ("sta.tcl", "summary.txt", "chip.sdf")
+                     if (folder / name).is_file())
+    open_ = [c.id for c in checks if c.id in SIGNOFF_IDS and c.status not in (CheckStatus.PASS, CheckStatus.FAIL)]
+    if open_:
+        return StageResult("signoff", StageStatus.FAILED, tuple(checks), evidence,
+                           error=f"incomplete evidence for {', '.join(open_)}", failure_kind="infrastructure")
+    failed = any(c.status == CheckStatus.FAIL for c in checks)
+    return StageResult("signoff", StageStatus.FAILED if failed else StageStatus.SUCCEEDED, tuple(checks), evidence,
+                       failure_kind="design" if failed else None)
+
+
 def _artifact_stage(run_dir: Path, project: LibreLaneProject, flow: StageResult, flow_dir: Path) -> StageResult:
     if flow.failure_kind == "infrastructure":
         return StageResult("artifacts", StageStatus.BLOCKED, failed_ancestors=("librelane",))
@@ -159,9 +207,12 @@ def _artifact_stage(run_dir: Path, project: LibreLaneProject, flow: StageResult,
         if source.is_file() and source.stat().st_size:
             shutil.copyfile(source, out / name)
             artifacts.append(_art(run_dir, out / name))
-    for spef in sorted((final / "spef").glob("*/*.spef")):
-        shutil.copyfile(spef, out / f"chip.{spef.parent.name}.spef")
-        artifacts.append(_art(run_dir, out / f"chip.{spef.parent.name}.spef"))
+    for spef_file in sorted((final / "spef").glob("*/*.spef")):
+        shutil.copyfile(spef_file, out / f"chip.{spef_file.parent.name}.spef")
+        artifacts.append(_art(run_dir, out / f"chip.{spef_file.parent.name}.spef"))
+    for sdf in sorted((run_dir / "stages" / "signoff").glob("*/chip.sdf")):
+        shutil.copyfile(sdf, out / f"chip.{sdf.parent.name}.sdf")
+        artifacts.append(_art(run_dir, out / f"chip.{sdf.parent.name}.sdf"))
     missing = [n for n in _ARTIFACTS if not (out / n).is_file()]
     if missing:
         return StageResult("artifacts", StageStatus.FAILED, artifacts=tuple(artifacts),
@@ -208,9 +259,11 @@ def build(project_path: Path, toolchain_path: Path, argv: list[str], preflight_o
             stages.append(_rtl_tests_stage(run.path, project, toolchain, mapping, inputs))
             if tool_stage.status == StageStatus.SUCCEEDED:
                 flow, flow_dir = _flow_stage(run.path, project, toolchain, inputs)
-                stages += [flow, _artifact_stage(run.path, project, flow, flow_dir)]
+                signoff = _signoff_stage(run.path, project, toolchain, flow, flow_dir, inputs)
+                stages += [flow, signoff, _artifact_stage(run.path, project, flow, flow_dir)]
             else:
                 stages += [StageResult("librelane", StageStatus.BLOCKED, failed_ancestors=("toolchain",)),
+                           StageResult("signoff", StageStatus.BLOCKED, failed_ancestors=("toolchain",)),
                            StageResult("artifacts", StageStatus.BLOCKED, failed_ancestors=("toolchain",))]
             blockers = list(llchecks.SIGNOFF_BLOCKERS) + list(project.manual_items)
             if not project.qualified_pdk:

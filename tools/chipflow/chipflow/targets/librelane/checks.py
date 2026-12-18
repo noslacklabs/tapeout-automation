@@ -14,14 +14,16 @@ import re
 import xml.etree.ElementTree as ET
 
 from chipflow.runner.execution import sha256_file
-from chipflow.runner.results import Artifact, CheckResult, CheckStatus
+from chipflow.runner.results import CheckResult, CheckStatus
+from chipflow.signoff.evidence import Evidence, not_run
 
 from .project import LibreLaneProject
 
 REQUIRED_CHECKS = (
     "configuration", "toolchain", "lint", "mapped_netlist", "routing", "layout_xor", "drc", "lvs",
-    "antenna", "power_connectivity", "parasitic_artifact", "parasitic_units", "parasitic_coverage",
-    "timing_coverage", "timing_setup", "timing_hold", "timing_limits", "rtl_tests",
+    "antenna", "power_connectivity", "flow_constraints", "parasitic_artifact", "parasitic_units",
+    "parasitic_coverage", "flow_constraints", "timing_setup", "timing_hold", "timing_limits",
+    "sdf_min", "sdf_typ", "sdf_max", "rtl_tests",
 )
 REQUIRED_ARTIFACTS = (
     "artifacts/chip.gds", "artifacts/chip.def", "artifacts/chip.lef", "artifacts/chip.nl.v",
@@ -32,31 +34,8 @@ SIGNOFF_BLOCKERS = (
     "routed_tests: gate-level simulation of the routed netlist is not implemented for this target yet",
     "development mode: no submission bundle, final naming or foundry precheck",
 )
-_SPEF_UNITS = {
-    "T_UNIT": {"S", "MS", "US", "NS", "PS", "FS"},
-    "C_UNIT": {"F", "MF", "UF", "NF", "PF", "FF"},
-    "R_UNIT": {"OHM", "KOHM", "MOHM"},
-    "L_UNIT": {"HENRY", "MH", "UH", "NH", "PH"},
-}
-
-
-class Evidence:
-    """Collects run-relative artifacts with their hashes."""
-
-    def __init__(self, run_dir: Path, inputs: dict[str, str]):
-        self.run_dir = run_dir
-        self.inputs = inputs
-
-    def art(self, path: Path) -> Artifact:
-        return Artifact(str(path.resolve().relative_to(self.run_dir.resolve())), sha256_file(path))
-
-    def result(self, check: str, ok: bool, message: str, files: list[Path]) -> CheckResult:
-        return CheckResult(check, CheckStatus.PASS if ok else CheckStatus.FAIL, message,
-                           tuple(self.art(f) for f in files), dict(self.inputs))
-
-
-def not_run(check: str, message: str) -> CheckResult:
-    return CheckResult(check, CheckStatus.NOT_RUN, message)
+FLOW_IDS = ("lint", "mapped_netlist", "routing", "layout_xor", "drc", "lvs", "antenna", "power_connectivity",
+            "flow_constraints")
 
 
 def _metric(metrics: dict, key: str) -> float | None:
@@ -132,30 +111,6 @@ def check_lvs(ev: Evidence, flow_dir: Path, metrics: dict, metrics_file: Path) -
     return ev.result("lvs", ok, detail, [report, metrics_file])
 
 
-def check_timing(ev: Evidence, flow_dir: Path, metrics: dict, metrics_file: Path) -> list[CheckResult]:
-    corners = _corners(metrics)
-    if not corners:
-        return [not_run(c, "no per-corner timing metrics") for c in ("timing_setup", "timing_hold", "timing_limits")]
-    out = []
-    for check, kind in (("timing_setup", "setup"), ("timing_hold", "hold")):
-        rows, missing, bad = [], [], []
-        for corner in corners:
-            ws, vio = _metric(metrics, f"timing__{kind}__ws__corner:{corner}"), _metric(metrics, f"timing__{kind}_vio__count__corner:{corner}")
-            if ws is None or vio is None:
-                missing.append(corner)
-                continue
-            rows.append(f"{corner} ws {ws:.3f} ns")
-            if ws < 0 or vio != 0:
-                bad.append(f"{corner}: ws {ws:.3f} ns, {vio:g} violations")
-        if missing:
-            out.append(not_run(check, f"{kind} metrics missing for {', '.join(missing)}"))
-        else:
-            out.append(ev.result(check, not bad, "; ".join(bad) if bad else "; ".join(rows), [metrics_file]))
-    keys = tuple(f"design__max_{k}_violation__count__corner:{c}" for c in corners for k in ("slew", "cap", "fanout"))
-    out.append(_zero_counts(ev, "timing_limits", metrics, keys, [metrics_file]))
-    return out
-
-
 _GET_PORTS = r"\[get_ports (?:\{([^}]+)\}|([^\s\]{}]+))\]"
 
 
@@ -167,20 +122,21 @@ def _sdc_ports(text: str, command: str) -> set[str]:
     return found
 
 
-def check_timing_coverage(ev: Evidence, flow_dir: Path, final: Path, metrics: dict, project: LibreLaneProject,
-                          metrics_file: Path) -> CheckResult:
+def check_flow_constraints(ev: Evidence, flow_dir: Path, final: Path, metrics: dict, project: LibreLaneProject,
+                           metrics_file: Path) -> CheckResult:
+    """The flow ran on chipflow's SDC, kept every declared clock and I/O delay, and left no floating nets."""
     corners = _corners(metrics)
     sdc = final / "sdc" / f"{project.top}.sdc"
     header = final / "json_h" / f"{project.top}.h.json"
     sta = _step(flow_dir, "openroad-stapostpnr")
     if not corners or not sdc.is_file() or not header.is_file() or sta is None:
-        return not_run("timing_coverage", "signoff STA corners, final SDC, port header or STA step missing")
+        return not_run("flow_constraints", "signoff STA corners, final SDC, port header or STA step missing")
     files = [sdc, header, metrics_file]
     problems = []
     try:
         ports = json.loads(header.read_text(encoding="utf-8"))["modules"][project.top]["ports"]
     except (KeyError, ValueError) as error:
-        return not_run("timing_coverage", f"port header unreadable: {error}")
+        return not_run("flow_constraints", f"port header unreadable: {error}")
     bits = {}
     for name, port in ports.items():
         width = len(port["bits"])
@@ -212,7 +168,7 @@ def check_timing_coverage(ev: Evidence, flow_dir: Path, final: Path, metrics: di
     try:
         used = json.loads(resolved.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return not_run("timing_coverage", "LibreLane resolved configuration unreadable")
+        return not_run("flow_constraints", "LibreLane resolved configuration unreadable")
     files.append(resolved)
     for key in ("PNR_SDC_FILE", "SIGNOFF_SDC_FILE"):
         used_sdc = Path(str(used.get(key, "")))
@@ -221,65 +177,59 @@ def check_timing_coverage(ev: Evidence, flow_dir: Path, final: Path, metrics: di
     for corner in corners:
         checks = sta / corner / "checks.rpt"
         if not checks.is_file():
-            return not_run("timing_coverage", f"STA checks report missing for {corner}")
+            return not_run("flow_constraints", f"STA checks report missing for {corner}")
         files.append(checks)
         body = checks.read_text(encoding="utf-8", errors="replace")
         marker = body.rfind("check_setup -verbose -unconstrained_endpoints")
         if marker < 0 or "Found 0 unannotated drivers." not in body:
-            return not_run("timing_coverage", f"STA checks report for {corner} is incomplete")
+            return not_run("flow_constraints", f"STA checks report for {corner} is incomplete")
         tail = [l for l in body[marker:].splitlines()[1:] if l.strip() and not set(l.strip()) <= {"="}]
         if tail:
             problems.append(f"{corner} check_setup: {tail[0].strip()}")
     for key in ("timing__drv__floating__nets", "timing__drv__floating__pins"):
         value = _metric(metrics, key)
         if value is None:
-            return not_run("timing_coverage", f"metric {key} missing")
+            return not_run("flow_constraints", f"metric {key} missing")
         if value:
             problems.append(f"{key}={value:g}")
-    return ev.result("timing_coverage", not problems,
+    return ev.result("flow_constraints", not problems,
                      "; ".join(problems[:6]) if problems else
                      f"{len(bits)} port bits constrained, clock {project.clock.port}, {len(corners)} corners, check_setup clean",
                      files)
 
 
-def _unescape(name: str) -> str:
-    return name.replace("\\", "")
-
-
-def check_parasitics(ev: Evidence, final: Path, flow_dir: Path, top: str) -> list[CheckResult]:
-    spefs = sorted((final / "spef").glob("*/*.spef")) if (final / "spef").is_dir() else []
-    ids = ("parasitic_artifact", "parasitic_units", "parasitic_coverage")
-    if not spefs:
-        return [not_run(i, "no SPEF in the final outputs") for i in ids]
-    artifact_problems, unit_problems, d_nets = [], [], {}
-    for spef in spefs:
-        text = spef.read_text(encoding="utf-8", errors="replace")
-        if not text.startswith("*SPEF") or f'*DESIGN "{top}"' not in text or "*D_NET" not in text or not text.rstrip().endswith("*END"):
-            artifact_problems.append(f"{spef.name}: missing header, design, D_NET records or final *END")
-        for unit, allowed in _SPEF_UNITS.items():
-            match = re.search(rf"^\*{unit}\s+([0-9.]+)\s+(\S+)", text, re.M)
-            if not match or match.group(2).upper() not in allowed or float(match.group(1)) <= 0:
-                unit_problems.append(f"{spef.name}: *{unit} missing or invalid")
-        names = dict(re.findall(r"^(\*\d+)\s+(\S+)$", text.split("*PORTS", 1)[0], re.M))
-        d_nets[spef] = {_unescape(names.get(n, n)) for n in re.findall(r"^\*D_NET\s+(\S+)", text, re.M)}
-    if artifact_problems:  # truncated or malformed: no verdict, not a design defect
-        return [not_run(i, "; ".join(artifact_problems)) for i in ids]
-    out = [ev.result("parasitic_artifact", True, f"{len(spefs)} SPEF corner(s) complete", spefs)]
-    out.append(ev.result("parasitic_units", not unit_problems, "; ".join(unit_problems) or "T/C/R/L units declared", spefs))
-    def_file = final / "def" / f"{top}.def"
-    if not def_file.is_file():
-        return out + [not_run("parasitic_coverage", "final DEF missing")]
+def routed_nets(def_file: Path) -> set[str] | None:
+    """Names of nets with routing in a DEF; None if the NETS section is missing or miscounted."""
     section = re.search(r"^NETS\s+(\d+)\s*;(.*?)^END NETS", def_file.read_text(encoding="utf-8", errors="replace"), re.M | re.S)
     if not section:
-        return out + [not_run("parasitic_coverage", "final DEF has no NETS section")]
+        return None
     blocks = re.findall(r"^\s*-\s+(\S+)(.*?);\s*$", section.group(2), re.M | re.S)
     if len(blocks) != int(section.group(1)):
-        return out + [not_run("parasitic_coverage", f"DEF declares {section.group(1)} nets, parsed {len(blocks)}")]
-    routed = {_unescape(name) for name, body in blocks if "ROUTED" in body}
-    problems = [f"{spef.parent.name}: {len(routed - nets)} routed nets without parasitics, e.g. {sorted(routed - nets)[:3]}"
-                for spef, nets in d_nets.items() if routed - nets]
-    return out + [ev.result("parasitic_coverage", not problems,
-                            "; ".join(problems) or f"all {len(routed)} routed nets extracted in every corner", [*spefs, def_file])]
+        return None
+    return {name.replace("\\", "") for name, body in blocks if "ROUTED" in body}
+
+
+def crosscheck(ev: Evidence, metrics_file: Path, sta_checks: list[CheckResult], summaries: dict[str, dict]) -> CheckResult:
+    """chipflow's STA against LibreLane's own, per corner; disagreement is a WARN, never a PASS override."""
+    try:
+        metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return not_run("timing_crosscheck", "LibreLane metrics unreadable")
+    diffs, compared = [], 0
+    for corner, s in summaries.items():
+        for kind in ("setup", "hold"):
+            theirs = _metric(metrics, f"timing__{kind}__ws__corner:nom_{corner}")
+            ours = s.get(f"{kind}_ws_s")
+            if theirs is None or not isinstance(ours, float):
+                continue
+            compared += 1
+            if abs(ours * 1e9 - theirs) > 0.01:
+                diffs.append(f"{corner} {kind}: chipflow {ours * 1e9:.3f} ns, LibreLane {theirs:.3f} ns")
+    if not compared:
+        return not_run("timing_crosscheck", "no corner in common with LibreLane's STA")
+    if diffs:
+        return CheckResult("timing_crosscheck", CheckStatus.WARN, "; ".join(diffs), (ev.art(metrics_file),), dict(ev.inputs))
+    return ev.result("timing_crosscheck", True, f"{compared} worst slacks agree with LibreLane within 10 ps", [metrics_file])
 
 
 def assess(run_dir: Path, flow_dir: Path, project: LibreLaneProject, inputs: dict[str, str]) -> list[CheckResult]:
@@ -287,7 +237,7 @@ def assess(run_dir: Path, flow_dir: Path, project: LibreLaneProject, inputs: dic
     final = flow_dir / "final"
     metrics_file = final / "metrics.json"
     ids = ("lint", "mapped_netlist", "routing", "layout_xor", "drc", "lvs", "antenna", "power_connectivity",
-           "parasitic_artifact", "parasitic_units", "parasitic_coverage", "timing_coverage", "timing_setup",
+           "parasitic_artifact", "parasitic_units", "parasitic_coverage", "flow_constraints", "timing_setup",
            "timing_hold", "timing_limits")
     try:
         metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
@@ -307,10 +257,6 @@ def assess(run_dir: Path, flow_dir: Path, project: LibreLaneProject, inputs: dic
         _zero_counts(ev, "antenna", metrics, ("antenna__violating__nets", "antenna__violating__pins",
                                               "route__antenna_violation__count"), m),
         _zero_counts(ev, "power_connectivity", metrics, ("design__power_grid_violation__count",), m),
-        *check_parasitics(ev, final, flow_dir, project.top),
-        check_timing_coverage(ev, flow_dir, final, metrics, project, metrics_file),
-        *check_timing(ev, flow_dir, metrics, metrics_file),
+        check_flow_constraints(ev, flow_dir, final, metrics, project, metrics_file),
     ]
-    checks.append(CheckResult("parasitic_validation", CheckStatus.MANUAL,
-                              "extraction uses the PDK's OpenRCX rules without independent correlation"))
     return checks

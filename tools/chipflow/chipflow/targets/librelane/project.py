@@ -15,6 +15,11 @@ import tomllib
 from typing import Any
 
 SCHEMA_VERSION = 1
+# Signoff STA corners per qualified PDK: (corner name, kind). Liberty is
+# <pdk_root>/<pdk>/libs.ref/<scl>/lib/<scl>_<corner>.lib.
+STA_CORNERS = {
+    "ihp-sg13g2": (("fast_1p32V_m40C", "min"), ("typ_1p20V_25C", "typ"), ("slow_1p08V_125C", "max")),
+}
 SUPPORTED_PDKS = {
     # pdk: (default standard-cell library, qualified)
     "ihp-sg13g2": ("sg13g2_stdcell", True),

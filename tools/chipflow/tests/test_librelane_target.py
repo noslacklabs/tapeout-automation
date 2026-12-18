@@ -73,7 +73,7 @@ final = flow / "final"
 top = config["DESIGN_NAME"]
 for d in ("gds", "def", "lef", "nl", "pnl", "spice", "sdc", "json_h", "spef/nom"):
     (final / d).mkdir(parents=True, exist_ok=True)
-corners = ["nom_fast", "nom_slow", "nom_typ"]
+corners = ["nom_fast_1p32V_m40C", "nom_slow_1p08V_125C", "nom_typ_1p20V_25C"]
 m = {"design__lint_error__count": 0, "design__lint_timing_construct__count": 0, "synthesis__check_error__count": 0,
      "design__instance_unmapped__count": 0, "design__inferred_latch__count": 0, "route__drc_errors": 0,
      "design__xor_difference__count": 0, "klayout__drc_error__count": 0, "magic__drc_error__count": 0,
@@ -91,7 +91,7 @@ if mode == "drc_marker":
 if mode == "drc_count_mismatch":
     m["klayout__drc_error__count"] = 3
 if mode == "setup_fail":
-    m["timing__setup__ws__corner:nom_slow"] = -0.4; m["timing__setup_vio__count__corner:nom_slow"] = 2
+    m["timing__setup__ws__corner:nom_slow_1p08V_125C"] = -0.4; m["timing__setup_vio__count__corner:nom_slow_1p08V_125C"] = 2
 if mode == "missing_metric":
     del m["route__drc_errors"]
 if mode == "lvs_mismatch":
@@ -108,7 +108,7 @@ if mode != "no_lvs":
 sta = flow / "55-openroad-stapostpnr"
 for c in corners:
     (sta / c).mkdir(parents=True)
-    tail = "Warning: There is 1 unconstrained endpoint.\n" if mode == "unconstrained" and c == "nom_slow" else ""
+    tail = "Warning: There is 1 unconstrained endpoint.\n" if mode == "unconstrained" and c == "nom_slow_1p08V_125C" else ""
     (sta / c / "checks.rpt").write_text("Found 0 unannotated drivers.\nFound 0 partially unannotated drivers.\n"
         "====\ncheck_setup -verbose -unconstrained_endpoints -multiple_clock\n====\n" + tail)
 sdc_in = Path(config["SIGNOFF_SDC_FILE"])
@@ -138,6 +138,36 @@ for d, name in (("gds", f"{top}.gds"), ("lef", f"{top}.lef"), ("nl", f"{top}.nl.
         (final / d / name).write_text("data\n")
 '''
 
+
+FAKE_STA = r'''#!PYTHON
+import re, sys
+from pathlib import Path
+here = Path(__file__).resolve().parent
+mode = (here / "mode.txt").read_text().strip()
+if sys.argv[1:] == ["-version"]:
+    print("3.1.0"); sys.exit(0)
+if mode == "sta_crash":
+    sys.exit(139)
+script = Path(sys.argv[-1]).read_text()
+corner = Path.cwd().name
+slow = "slow" in corner
+ports = {"tick": "input", "rst_n": "input", "en": "input", "count[0]": "output", "count[1]": "output"}
+if mode == "extra_port":
+    ports["spare"] = "output"
+setup = -0.4e-9 if mode == "setup_fail" and slow else 5.0e-9
+lines = ["clocks 1", "clock tick 20.000000", *(f"port {p} {d}" for p, d in ports.items()), "cells 9", "timed_cells 4",
+         "endpoints 3", f"setup_ws_s {setup}", "hold_ws_s 3e-10", f"setup_vio {2 if setup < 0 else 0}", "hold_vio 0",
+         "slew_vio 0", "cap_vio 0", f"fanout_vio {1 if mode == 'fanout_fail' else 0}", "done 1"]
+Path("summary.txt").write_text("\n".join(lines) + "\n")
+Path("check_setup.rpt").write_text("Warning: There is 1 unconstrained endpoint.\n" if mode == "unconstrained" and slow else "")
+unannotated = 2 if mode == "unannotated" else 0
+Path("annotation.rpt").write_text(f"Found {unannotated} unannotated drivers.\nFound 0 partially unannotated drivers.\n")
+Path("limits.rpt").write_text("")
+delay = "0" if mode == "sdf_zero" else "0.12"
+cells = "".join(f'(CELL (CELLTYPE "x") (INSTANCE u{i}) (DELAY (ABSOLUTE (IOPATH A Y ({delay}::{delay}) ({delay}::{delay})))))' for i in range(4))
+Path("chip.sdf").write_text(f'(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ns) (CELL (CELLTYPE "counter") (INSTANCE)) {cells})\n')
+'''
+
 FAKE_TOOL = "#!/bin/sh\necho \"{name} 1.0\"\n"
 FAKE_IVERILOG = "#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -o ]; then shift; echo sim > \"$1\"; fi; shift; done\n"
 FAKE_VVP = "#!/bin/sh\nd=$(dirname \"$0\"); cat \"$d/sim_output.txt\"\n"
@@ -165,6 +195,7 @@ class Fixture:
         (bin_ / "mode.txt").write_text(mode)
         for tool in ("yosys", "openroad", "magic", "netgen", "klayout", "verilator", "ruby"):
             _exe(bin_ / tool, FAKE_TOOL.format(name=tool))
+        _exe(bin_ / "sta", FAKE_STA.replace("PYTHON", sys.executable))
         _exe(bin_ / "iverilog", FAKE_IVERILOG)
         _exe(bin_ / "vvp", FAKE_VVP)
         (bin_ / "sim_output.txt").write_text(sim)
@@ -213,6 +244,7 @@ class LibreLaneBuildTests(unittest.TestCase):
     def test_clean_build_passes_every_required_check(self):
         code, found, result = self.run_mode("clean")
         self.assertEqual(code, 0, found)
+        self.assertEqual(found["timing_crosscheck"], "PASS")
         self.assertEqual(result["automated_verification"], "PASS")
         self.assertFalse(result["signoff_ready"])
         self.assertEqual(found["parasitic_validation"], "MANUAL")
@@ -223,12 +255,18 @@ class LibreLaneBuildTests(unittest.TestCase):
     def test_design_defects_fail_with_exit_1(self):
         for mode, check in (("drc_marker", "drc"), ("lvs_mismatch", "lvs"), ("setup_fail", "timing_setup"),
                             ("unconstrained", "timing_coverage"), ("extra_port", "timing_coverage"),
-                            ("sdc_drop_output", "timing_coverage"), ("spef_missing_net", "parasitic_coverage"),
-                            ("spef_no_lunit", "parasitic_units")):
+                            ("extra_port", "flow_constraints"), ("sdc_drop_output", "flow_constraints"),
+                            ("spef_missing_net", "parasitic_coverage"), ("spef_no_lunit", "parasitic_units"),
+                            ("unannotated", "timing_coverage"), ("sdf_zero", "sdf_max"), ("fanout_fail", "timing_limits")):
             with self.subTest(mode=mode):
                 code, found, _ = self.run_mode(mode)
                 self.assertEqual(found[check], "FAIL")
                 self.assertEqual(code, 1)
+
+    def test_sta_disagreement_with_librelane_is_a_warning(self):
+        code, found, _ = self.run_mode("setup_fail")
+        self.assertEqual(found["timing_crosscheck"], "PASS")  # both report the same violation
+        self.assertEqual(code, 1)
 
     def test_failing_rtl_test_is_a_design_failure(self):
         code, found, _ = self.run_mode("clean", sim="PASS: a\nFAIL: b\n")
@@ -241,7 +279,7 @@ class LibreLaneBuildTests(unittest.TestCase):
     def test_broken_or_missing_evidence_is_not_run(self):
         for mode, check in (("empty_lyrdb", "drc"), ("no_categories", "drc"), ("drc_count_mismatch", "drc"),
                             ("no_lvs", "lvs"), ("missing_metric", "routing"), ("spef_truncated", "parasitic_artifact"),
-                            ("crash", "lvs")):
+                            ("crash", "lvs"), ("sta_crash", "timing_setup"), ("sta_crash", "sdf_typ")):
             with self.subTest(mode=mode):
                 code, found, _ = self.run_mode(mode)
                 self.assertEqual(found[check], "NOT RUN")

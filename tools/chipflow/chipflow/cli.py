@@ -27,6 +27,7 @@ from .stages.elaboration import elaboration_stage
 from .targets.scl_c1d.stages.lvs import lvs_stage
 from .targets.scl_c1d.stages.pnr import pnr_stage
 from .targets.scl_c1d.stages.presubmit import presubmit_stage
+from .targets.scl_c1d.stages.signoff import extraction_stage, sta_stage
 from .targets.scl_c1d.stages.synthesis import synthesis_stage
 from .targets.scl_c1d.stages.technology import technology_stage
 from .targets.scl_c1d.profile import load_profile
@@ -420,6 +421,8 @@ def main(argv: list[str] | None = None) -> int:
                     drc_stage(project, profile, toolchain, run.path, flat=True),
                     lvs_stage(project, profile, toolchain, run.path),
                     presubmit_stage(project, profile, toolchain, run.path),
+                    extraction_stage(project, profile, toolchain, run.path),
+                    sta_stage(project, profile, toolchain, run.path),
                 ]
                 physical_summary = execute_stages(run.path, physical_specs, existing_stages=[elab_stage, config_stage])
                 if physical_summary.cancelled:

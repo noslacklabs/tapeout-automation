@@ -20,7 +20,7 @@ target that runs outside the confidential SCL kit, so anyone can reproduce it.
    checker to report without stopping the flow.
 3. **Toolchain gate.** The toolchain file ([example](../toolchains/librelane-ihp.example.toml)) gives the LibreLane
    executable and version, the PDK checkout and commit, and the whole search path. `chipflow doctor` fingerprints
-   LibreLane, Yosys, OpenROAD, Magic, Netgen, KLayout, Verilator and Ruby and rejects a dirty or drifted PDK.
+   LibreLane, Yosys, OpenROAD, Magic, Netgen, KLayout, Verilator, Ruby and OpenSTA and rejects a dirty or drifted PDK.
 4. **RTL tests.** Each testbench runs in Icarus and prints one `PASS:` or `FAIL:` line per case; the count must equal
    `expected_passes`.
 5. **Flow and checks.** LibreLane runs in `stages/librelane`. chipflow then reads its reports:
@@ -31,9 +31,9 @@ target that runs outside the confidential SCL kit, so anyone can reproduce it.
 | `routing`, `layout_xor`, `antenna`, `power_connectivity` | zero router DRC, Magic/KLayout XOR, antenna and PDN counts | metric missing |
 | `drc` | KLayout database for the right top cell with ≥1 rule category and 0 markers, matching the metric; Magic 0 | database missing, empty, invalid, no categories, count mismatch |
 | `lvs` | exactly one Netgen final result, `Circuits match uniquely.`, all LVS counts 0 | report missing or ambiguous |
-| `timing_coverage` | final SDC has the project clock and every declared I/O delay; every top port bit is constrained and every declared port exists; both SDC variables are chipflow's file; `check_setup` clean and 0 unannotated drivers in every corner; no floating nets | corners, SDC, port header or STA reports missing |
-| `timing_setup`, `timing_hold`, `timing_limits` | slack ≥ 0 and 0 violations in every STA corner; 0 slew, cap, fanout violations | per-corner metric missing |
-| `parasitic_artifact`, `parasitic_units`, `parasitic_coverage` | complete SPEF per corner; T/C/R/L units; every routed DEF net has a `*D_NET` | SPEF missing, truncated or malformed |
+| `flow_constraints` | final SDC has the project clock and every declared I/O delay; every top port bit is constrained and every declared port exists; both SDC variables are chipflow's file; LibreLane's `check_setup` clean; no floating nets | LibreLane's SDC, port header or STA reports missing |
+| `parasitic_*`, `timing_*`, `sdf_*` | chipflow's own SPEF checks and OpenSTA run, shared with every target; see [shared signoff checks](signoff-checks.md) | see there |
+| `timing_crosscheck` (not required) | chipflow's worst slacks equal LibreLane's within 10 ps per corner; otherwise WARN | |
 | `parasitic_validation` | always MANUAL: OpenRCX rules are not independently correlated | |
 
 `signoff_ready` stays false: extraction correlation, routed (gate-level) simulation and a submission bundle are
@@ -41,10 +41,10 @@ listed as signoff blockers.
 
 ## Results on `counter-ihp` (18 Dec 2026, cloud Linux)
 
-- Clean build: exit 0, all 18 required checks PASS in about 75 s. DRC 173 KLayout categories, 0 markers;
+- Clean build: exit 0, all 22 required checks PASS in about 80 s. DRC 173 KLayout categories, 0 markers;
   LVS unique match; setup slack ≥ 10.4 ns and hold slack ≥ 0.22 ns over the three corners.
 - Clock period 0.8 ns: exit 1, `timing_setup` and `timing_hold` FAIL.
-- `en` constraint removed: exit 1, `timing_coverage` FAIL (chipflow's port check and STA `check_setup` both see it).
+- `en` constraint removed: exit 1, `flow_constraints` and `timing_coverage` FAIL.
 - 17 unit tests cover the same rules with a scripted LibreLane stand-in, including truncated SPEF,
   empty DRC databases, count mismatches, LVS mismatches, missing artifacts and PDK drift.
 
