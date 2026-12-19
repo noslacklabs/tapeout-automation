@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chipflow"
-version = "0.1.0.dev14"
+version = "0.1.0"
 description = "Private, provenance-first digital chip automation foundation"
 requires-python = ">=3.11"
 dependencies = []
@@ -22,6 +22,9 @@ include = ["chipflow*"]
 
 [tool.setuptools.package-data]
 chipflow = ["resources/*", "resources/**/*", "targets/**/*.json", "targets/**/*.toml"]
+
+[tool.setuptools.exclude-package-data]
+chipflow = ["__pycache__/*", "**/__pycache__/*", "*.pyc", "**/*.pyc"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

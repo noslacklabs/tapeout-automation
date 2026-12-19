@@ -1,0 +1,61 @@
+# Changelog
+
+## 0.1.0 (19 December 2026)
+
+The first release. chipflow now runs on an open PDK as well as the SCL kit, checks every build itself
+(physical, parasitics, timing, SDF and simulation), installs in one step and runs in CI.
+
+### What is qualified
+
+- **LibreLane target on IHP SG13G2** (LibreLane 3.0.19, IHP-Open-PDK `c4b8b4e5e7a0`): `counter-ihp` and the
+  three-file `pwm-ihp` build with exit 0 and all 24 required checks passing, on a fresh Linux host, offline in the
+  Docker image and in CI on every push. Two planted defects (a one-tick PWM duty error and an 0.8 ns clock) exit 1,
+  each caught by the checks named for it.
+- **Clean install:** the 0.1.0 wheel installs into a fresh Python 3.11 environment with no source tree, and the
+  test suite passes against the installed package.
+
+### Added
+
+- Implementation targets, selected by `technology.id`: `librelane` (new) and `scl_c1d` (the original flow, moved
+  into `chipflow/targets/scl_c1d/` with its frame, layer, rail, assembly and P&R values read from the profile;
+  equivalence tests show the generated scripts are unchanged).
+- Shared signoff for every target (`chipflow/signoff/`): SPEF checks, chipflow's own OpenSTA run over three
+  corners (`timing_coverage`, `timing_setup`, `timing_hold`, `timing_limits`), SDF per corner, RTL and routed
+  gate-level simulation in Icarus with and without SDF, and an SDF annotation probe.
+- SCL stages for OpenRCX extraction, STA and simulation (with stand-in pad logic), not yet run on the kit.
+- `chipflow pdk install` / `pdk list`: shallow fetch of the pinned open-PDK commit, checked and idempotent.
+- `chipflow toolchain init`: finds the tools and writes the toolchain file; `CHIPFLOW_TOOLCHAIN` as the default.
+- `scripts/setup-open-toolchain.sh`, `nix/flake.nix` (tools pinned to the exact builds of the reference run),
+  `nix/librelane-requirements.txt` (hash-locked), and `docker/Dockerfile` (base image pinned by digest).
+- `chipflow init`: a starter project, or a project around existing RTL with ports read by Yosys, constraints for
+  every port, a starter testbench and, for SCL, a pad map on the profile's qualified slots. Every guess is listed
+  under `manual_items`.
+- `chipflow report`: verdict, problems first, size, timing per corner with an Fmax estimate, every check, blockers
+  and artifacts, as text, Markdown or one HTML file; `--verify` rechecks hashes and `--exit-code` serves CI.
+- Projects `pwm-ihp`, `counter-scl`, `pwm-scl`; `scripts/acceptance.py`.
+- CI (`.github/workflows/ci.yml`): unit tests on Python 3.11 to 3.14 and on Windows, and the acceptance builds.
+- Documentation: new README, quickstart, installing, new projects and reports, adding a target, acceptance, CI,
+  SCL target, and a docs index; a test keeps every link, path and command in the docs valid.
+
+### Fixed
+
+- `timing_coverage` was listed twice in place of a required check in the LibreLane minimum (found in Part 4).
+- Tcl and Verilog paths are written with forward slashes on every OS; git's read-only files are removed on Windows.
+- A Python 3.11 syntax error in the HTML report.
+
+### Known limitations
+
+- No build is signoff-ready: `signoff_ready` is always false, and each result lists what remains (extraction
+  correlation, Icarus ignoring SDF timing checks, no submission bundle).
+- SCL: the new extraction, STA and simulation stages and the counter-scl and pwm-scl builds have not run on the
+  kit. S8 still exits 2 until its `s8.behavior` and `s8.sck_gate` checks get a stage, and no SCL build can exit 0
+  while `parasitic_validation` fails by the recorded limitation `SCL-C1D-RCX-001`.
+- One clock, no bidirectional ports, no macros. x86-64 Linux only for the open toolchain; sky130 and gf180 are
+  accepted but not qualified and have no installer pin.
+- The Docker image (7.9 GB) is not published to a registry; build it from `docker/Dockerfile`.
+
+## Before 0.1.0
+
+0.1.0.dev1 to dev5 (November 2026) built the SCL C1D flow through Milestones 1 to 3 and the DRC, LVS and
+presubmission adapters of Milestone 4 on the S8 reference chip. Their records are listed as history in the
+[docs index](docs/README.md).

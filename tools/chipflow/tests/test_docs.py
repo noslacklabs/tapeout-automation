@@ -34,7 +34,7 @@ def _anchors(path: Path) -> set[str]:
 class DocsTests(unittest.TestCase):
     def pages(self, names=None):
         if names is None:
-            return [REPO / "README.md", *sorted((REPO / "docs").glob("*.md"))]
+            return [REPO / "README.md", REPO / "CHANGELOG.md", *sorted((REPO / "docs").glob("*.md"))]
         return [REPO / n for n in names]
 
     def test_current_pages_exist(self):

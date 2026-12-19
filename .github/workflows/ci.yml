@@ -38,6 +38,27 @@ jobs:
       - name: Run the unit tests (no EDA tools, no SCL kit)
         run: python -m unittest discover -s tests -v
 
+  wheel:
+    name: Clean install of the wheel (Python 3.11)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Build the wheel and install it into a fresh environment
+        run: |
+          python -m pip wheel --no-deps -w dist tools/chipflow
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --no-index --no-deps dist/chipflow-*.whl
+          "$RUNNER_TEMP/venv/bin/chipflow" --version
+      - name: Run the tests against the installed package, not the source tree
+        working-directory: tools/chipflow/tests
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -c "import chipflow; assert 'site-packages' in chipflow.__file__, chipflow.__file__"
+          "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s . -t .
+
   counter:
     name: Acceptance builds with the pinned open toolchain
     runs-on: ubuntu-latest

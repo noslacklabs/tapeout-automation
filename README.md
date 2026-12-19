@@ -68,7 +68,7 @@ Details: [LibreLane target](docs/librelane-target.md), [signoff checks](docs/sig
 
 Start with the [docs index](docs/README.md). Most used: [quickstart](docs/quickstart.md),
 [installing](docs/install.md), [new projects and reports](docs/new-project.md),
-[adding a target](docs/adding-a-target.md), [CI](docs/ci.md).
+[adding a target](docs/adding-a-target.md), [CI](docs/ci.md). Release notes: [changelog](CHANGELOG.md).
 
 ## Tests
 
