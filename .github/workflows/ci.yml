@@ -1,0 +1,89 @@
+# Unit tests on every supported Python, then a real build of the public counter with the pinned
+# open toolchain. SCL tests need the confidential kit and skip themselves; nothing here uses it.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Unit tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - os: windows-latest
+            python: "3.12"
+    defaults:
+      run:
+        working-directory: tools/chipflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run the unit tests (no EDA tools, no SCL kit)
+        run: python -m unittest discover -s tests -v
+
+  counter:
+    name: Build counter-ihp with the pinned open toolchain
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PREFIX: ${{ github.workspace }}/../chipflow-open
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c  # v32.1.1
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+      - name: Install tools, LibreLane, the IHP PDK and the toolchain file
+        run: scripts/setup-open-toolchain.sh "$PREFIX"
+      - name: Unit tests with real Yosys and Icarus
+        working-directory: tools/chipflow
+        run: |
+          CHIPFLOW_TEST_IVERILOG_BIN="$PREFIX/tools/bin" CHIPFLOW_TEST_YOSYS="$PREFIX/tools/bin/yosys" \
+            "$PREFIX/venv/bin/python" -m unittest discover -s tests
+      - name: Build counter-ihp (must exit 0)
+        run: |
+          . "$PREFIX/env.sh"
+          chipflow build projects/counter-ihp/chip.toml
+      - name: Report
+        if: always()
+        run: |
+          . "$PREFIX/env.sh"
+          mkdir -p ci-report
+          chipflow report projects/counter-ihp --verify --format markdown >> "$GITHUB_STEP_SUMMARY" || true
+          chipflow report projects/counter-ihp --format html --out ci-report/counter-ihp.html || true
+          run=$(ls -d projects/counter-ihp/builds/run-* 2>/dev/null | tail -1)
+          if [ -n "$run" ]; then cp "$run/result.json" ci-report/counter-ihp-result.json; cp -r "$run/artifacts" ci-report/counter-ihp-artifacts; fi
+      - name: A clock the design cannot meet must fail the build (exit 1)
+        run: |
+          . "$PREFIX/env.sh"
+          chipflow init "$RUNNER_TEMP/too-fast" --target librelane --rtl projects/counter-ihp/rtl/counter.v \
+            --top counter --clock tick --period-ns 0.8
+          set +e
+          chipflow build "$RUNNER_TEMP/too-fast/chip.toml"; code=$?
+          set -e
+          chipflow report "$RUNNER_TEMP/too-fast" --format markdown >> "$GITHUB_STEP_SUMMARY"
+          echo "too-fast build exit code: $code"
+          test "$code" -eq 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: counter-ihp-report
+          path: ci-report/
+          if-no-files-found: warn

@@ -368,7 +368,8 @@ def render_html(report: Report) -> str:
                   f"<td class=\"n\">{t['violations']}</td><td class=\"n\">{_fmt(t['fmax_mhz'], 1)}</td></tr>" for t in report.timing]
         parts.append("</table>")
     parts += ["<h2>Checks</h2><table><tr><th>Stage</th><th>Check</th><th>Status</th><th>Detail</th></tr>"]
-    parts += [f"<tr><td>{_h(c['stage'])}</td><td><code>{_h(c['id'])}</code>{'' if c['required'] else ' <span class=\"muted\">(not required)</span>'}</td>"
+    optional = ' <span class="muted">(not required)</span>'
+    parts += [f"<tr><td>{_h(c['stage'])}</td><td><code>{_h(c['id'])}</code>{'' if c['required'] else optional}</td>"
               f"<td>{_status(c['status'])}</td><td>{_h(c.get('message') or '')}</td></tr>" for c in report.checks]
     parts.append("</table>")
     for title, items in (("Signoff blockers", report.result.get("signoff_blockers") or []),
