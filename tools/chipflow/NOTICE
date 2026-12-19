@@ -1,0 +1,7 @@
+chipflow (tapeout-automation)
+Copyright 2026 NoSlack Labs
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository does not contain, and its licence does not cover, the SCL C1D process design kit or any
+other confidential foundry material; those stay under their own terms and outside this repository.

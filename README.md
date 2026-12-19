@@ -84,3 +84,8 @@ plus the [acceptance builds](docs/acceptance.md) ([CI](docs/ci.md)).
 
 This repository is public. The confidential SCL kit, local toolchain files and build runs stay outside version
 control.
+
+## Licence
+
+Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)), copyright 2026 NoSlack Labs. This covers the code, the docs and
+`datasets/seed-v1`. It does not cover the SCL kit or any other foundry material, which is never in this repository.

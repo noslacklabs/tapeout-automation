@@ -11,6 +11,7 @@
 - `scripts/seed_runs.py` and `datasets/seed-v1` (24 examples from 14 planted-problem runs on the open PDK), and
   LoRA recipes for Qwen2.5-Coder-7B / Qwen3-8B under `training/` (not yet run).
 - The agent log now records the specification and the implementation settings of every attempt.
+- Licensed under Apache-2.0 (`LICENSE`, `NOTICE`), carried in the wheel's metadata; the seed dataset too.
 - `chipflow agent`: builds, reads the result, applies one rule and builds again in attempt copies; rules for
   floorplan and power-grid errors (with `--allow-floorplan`), setup, hold, routing and antenna failures, and
   handoffs (`needs_rtl_change`, `needs_spec_change`, `needs_review`) when tuning cannot help. No model calls.

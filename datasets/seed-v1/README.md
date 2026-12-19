@@ -7,7 +7,7 @@ it and its limits: [docs/dataset.md](../../docs/dataset.md).
 
 - No SCL data, no absolute paths, no file contents. Labels come from the rule policy (`label_source: rules`).
 - Too small to train a useful model; it proves the pipeline.
-- No licence yet; choose one before publishing it outside this repository.
+- Licensed under Apache-2.0, like the rest of the repository ([LICENSE](../../LICENSE)).
 
 Rebuild:
 

@@ -65,8 +65,8 @@ period back as 9.400001. It is fixed, and the set was made after the fix.
 **Limits.** This is a seed to prove the pipeline, not enough to train on: a useful LoRA needs hundreds to thousands
 of decisions, from more designs and more kinds of failure (hold, routing, antenna and congestion are not in it yet).
 The labels are the rule policy's choices, so a model trained only on them can at best match the rules; it learns
-something new only from sessions where people or other agents made the changes. The repository has no licence
-file yet, so the dataset has none either; choose one before publishing it anywhere.
+something new only from sessions where people or other agents made the changes. The dataset is under the
+repository's Apache-2.0 licence.
 
 ## Training recipe (not run yet)
 
