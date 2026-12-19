@@ -6,7 +6,7 @@
 |---|---|
 | Unit tests, Ubuntu, Python 3.11 / 3.12 / 3.13 / 3.14 | The engine, both targets' rules, the installer, `init` and `report`, with scripted tool stand-ins. No EDA tool and no SCL kit is needed |
 | Unit tests, Windows, Python 3.12 | The same where it applies; tests that run POSIX shell stand-ins skip with a reason (the open toolchain is Linux-only) |
-| Build counter-ihp | `scripts/setup-open-toolchain.sh` installs the pinned toolchain from scratch; the unit tests run again with real Yosys and Icarus; `counter-ihp` must exit 0; a copy at a 0.8 ns clock must exit 1. `chipflow report` goes to the job summary, and the HTML report, `result.json` and the layout artifacts are uploaded |
+| Acceptance builds | `scripts/setup-open-toolchain.sh` installs the pinned toolchain from scratch; the unit tests run again with real Yosys and Icarus; `scripts/acceptance.py` builds counter-ihp and pwm-ihp (exit 0) and the two planted defects (exit 1, each caught by its named checks). The summary table goes to the job summary and the HTML reports are uploaded ([acceptance projects](acceptance.md)) |
 
 Tests that need the confidential SCL kit skip themselves everywhere; the kit is never fetched, cached or uploaded.
 Third-party actions are pinned by commit SHA and the token is read-only.

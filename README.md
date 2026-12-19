@@ -20,8 +20,8 @@ A project picks its target with `technology.id` in `chip.toml`.
 
 | Target | PDK and flow | Reference project | Status |
 |---|---|---|---|
-| `librelane` | [LibreLane](https://github.com/librelane/librelane) 3.0.19 on IHP SG13G2 (sky130 and gf180 accepted, not qualified) | [counter-ihp](projects/counter-ihp) | Full build exits 0 with 24 required checks, locally, in Docker and in CI |
-| `scl_c1d` | chipflow's own Yosys/OpenROAD/KLayout stages on the confidential SCL C1D 1.2 µm kit, 2×2 mm frame | [S8](projects/s8) | Physical flow, DRC, LVS and presubmission run on S8; the newer timing and simulation stages have not run on the kit yet. See [SCL target](docs/scl-target.md) |
+| `librelane` | [LibreLane](https://github.com/librelane/librelane) 3.0.19 on IHP SG13G2 (sky130 and gf180 accepted, not qualified) | [counter-ihp](projects/counter-ihp), [pwm-ihp](projects/pwm-ihp) | Both build with exit 0 and 24 required checks, locally, in Docker and in CI; planted defects exit 1 |
+| `scl_c1d` | chipflow's own Yosys/OpenROAD/KLayout stages on the confidential SCL C1D 1.2 µm kit, 2×2 mm frame | [S8](projects/s8), [counter-scl](projects/counter-scl), [pwm-scl](projects/pwm-scl) | Physical flow, DRC, LVS and presubmission run on S8; the newer timing and simulation stages have not run on the kit yet. counter-scl and pwm-scl pass their pad and RTL checks here. See [SCL target](docs/scl-target.md) |
 
 ## Quickstart
 
@@ -59,7 +59,7 @@ Details: [LibreLane target](docs/librelane-target.md), [signoff checks](docs/sig
 | Path | What it holds |
 |---|---|
 | `tools/chipflow/chipflow/` | the engine: CLI, runner and result contract (`runner/`), shared signoff (`signoff/`), targets (`targets/<id>/`), `init` (`scaffold.py`), `report` (`report.py`), installers (`install.py`) |
-| `projects/` | `counter-ihp` (public, LibreLane) and `s8` (SCL) |
+| `projects/` | `counter-ihp`, `pwm-ihp` (LibreLane); `counter-scl`, `pwm-scl`, `s8` (SCL); see [acceptance projects](docs/acceptance.md) |
 | `nix/`, `scripts/setup-open-toolchain.sh`, `docker/` | the pinned open toolchain: Nix flake, hash-locked LibreLane requirements, setup script, Dockerfile |
 | `toolchains/` | example toolchain files; your `toolchains/local*.toml` stays out of git |
 | `reference/`, `docs/milestone-*.md` | evidence and history of the SCL milestones |
@@ -76,9 +76,9 @@ Start with the [docs index](docs/README.md). Most used: [quickstart](docs/quicks
 cd tools/chipflow && python -m unittest discover -s tests
 ```
 
-238 tests run without any EDA tool; tests that need Icarus or Yosys run when `CHIPFLOW_TEST_IVERILOG_BIN` and
+246 tests run without any EDA tool; tests that need Icarus or Yosys run when `CHIPFLOW_TEST_IVERILOG_BIN` and
 `CHIPFLOW_TEST_YOSYS` are set, and tests that need the SCL kit skip themselves. CI runs all of this on every push,
-plus a real counter build ([CI](docs/ci.md)).
+plus the [acceptance builds](docs/acceptance.md) ([CI](docs/ci.md)).
 
 This repository is public. The confidential SCL kit, local toolchain files and build runs stay outside version
 control.

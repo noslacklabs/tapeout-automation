@@ -1,0 +1,46 @@
+# Multi-file PWM on the LibreLane target (IHP SG13G2). The same three RTL files build on the
+# SCL target in projects/pwm-scl.
+schema_version = 1
+
+[project]
+name = "pwm-ihp"
+top = "pwm_top"
+sources = ["rtl/prescaler.v", "rtl/pwm_core.v", "rtl/pwm_top.v"]
+
+[technology]
+id = "librelane"
+pdk = "ihp-sg13g2"
+mode = "development"
+
+[clock]
+port = "clk"
+period_ns = 20.0
+transition_ns = 0.15
+uncertainty_ns = 0.25
+
+[reset]
+port = "rst_n"
+kind = "synchronous"
+active = "low"
+
+[io]
+input_transition_ns = 0.2
+inputs = [
+    { port = "rst_n", min_ns = 1.0, max_ns = 4.0 },
+    { port = "duty", width = 4, min_ns = 1.0, max_ns = 4.0 },
+]
+outputs = [
+    { port = "pwm_out", min_ns = 1.0, max_ns = 4.0, load_pf = 0.006 },
+    { port = "period_done", min_ns = 1.0, max_ns = 4.0, load_pf = 0.006 },
+]
+
+[floorplan]
+die_um = [100.0, 100.0]
+target_density_pct = 50.0
+
+[verification]
+rtl_tests = [{ testbench = "tb/pwm_tb.v", expected_passes = 4, instance = "pwm_tb.dut" }]
+
+[build]
+root = "builds"
+timeout_seconds = 3600.0

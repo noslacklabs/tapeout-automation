@@ -11,6 +11,7 @@
 | [Shared signoff checks](signoff-checks.md) | parasitics, static timing, SDF and simulation, for every target |
 | [SCL target](scl-target.md) | the SCL C1D 1.2 µm target and the S8 reference chip |
 | [Result contract](result-contract.md) | check states, evidence rules and exit codes |
+| [Acceptance projects](acceptance.md) | counter and PWM on both targets, and the planted defects |
 | [CI](ci.md) | what runs on every push |
 
 ## Extending chipflow

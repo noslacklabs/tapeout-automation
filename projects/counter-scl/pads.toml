@@ -1,0 +1,68 @@
+# Written by `chipflow init`; slots follow the profile's qualified slots.
+schema_version = 1
+frame = "scl-c1d-2mm"
+profile_version = "0.1.0"
+
+[[slot]]
+slot = 1
+port = "count[0]"
+pad_cell = "OPAD04"
+driver = "INVR04"
+
+[[slot]]
+slot = 2
+port = "en"
+pad_cell = "IPAD2D"
+driver = "none"
+
+[[slot]]
+slot = 3
+port = "count[1]"
+pad_cell = "OPAD04"
+driver = "INVR04"
+
+[[slot]]
+slot = 4
+port = "clk"
+pad_cell = "IPAD30"
+driver = "none"
+
+[[slot]]
+slot = 5
+port = "count[2]"
+pad_cell = "OPAD04"
+driver = "INVR04"
+
+[[slot]]
+slot = 6
+port = "rst_n"
+pad_cell = "IPAD3D"
+driver = "none"
+
+[[slot]]
+slot = 7
+port = "count[3]"
+pad_cell = "OPAD04"
+driver = "INVR04"
+
+[[slot]]
+slot = 8
+unused = "shipped-input-pad-open"
+
+[[slot]]
+slot = 9
+port = "wrap"
+pad_cell = "OPAD04"
+driver = "INVR04"
+
+[[slot]]
+slot = 10
+unused = "shipped-input-pad-open"
+
+[[slot]]
+slot = 11
+unused = "shipped-input-pad-open"
+
+[[slot]]
+slot = 12
+unused = "shipped-input-pad-open"
