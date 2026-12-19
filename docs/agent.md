@@ -61,12 +61,12 @@ is `chipflow build`.
 
 ## The run log
 
-Both write JSON Lines, one record per step (`chipflow.agent.log/1`): `session` (project, settings, file hashes),
+Both write JSON Lines, one record per step (`chipflow.agent.log/1`): `session` (project, settings, specification, file hashes),
 `attempt` (who chose the change, the rule and its reason, the edits, the diff, and the result summary: exit code,
 failed checks, timing per corner, size, tool error codes), `decision` (next action or stop, with the reason), `tool`
 (each MCP call) and `end`. Records hold diffs and summaries, never PDK data or run trees, so logs can be shared.
-Each attempt record pairs a state (the previous result) with an action (the change) and its outcome, which is the
-shape Part 12's dataset needs.
+Each attempt record pairs a state (the previous result and the implementation settings) with an action (the change)
+and its outcome; `chipflow dataset export` turns that into training data ([fine-tuning data](dataset.md)).
 
 ## Results (19 December 2026, cloud Linux, the Part 5 toolchain)
 

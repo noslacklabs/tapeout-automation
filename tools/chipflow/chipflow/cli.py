@@ -401,8 +401,37 @@ def main(argv: list[str] | None = None) -> int:
     mcp_parser.add_argument('--toolchain', type=Path, help='default: CHIPFLOW_TOOLCHAIN')
     mcp_parser.add_argument('--allow-spec-changes', action='store_true',
                             help='let attempts change clock, reset, I/O, technology, tests or testbenches')
+    ds_parser = commands.add_parser('dataset', help='training data from agent run logs')
+    ds_commands = ds_parser.add_subparsers(dest='dataset_command', required=True)
+    ds_export = ds_commands.add_parser('export', help='agent logs to chat-format JSONL for fine-tuning')
+    ds_export.add_argument('logs', type=Path, nargs='+', help='agent run logs (JSONL)')
+    ds_export.add_argument('--out', type=Path, required=True)
+    ds_export.add_argument('--val-fraction', type=float, default=0.2)
+    ds_export.add_argument('--include-unverified', action='store_true', help='keep changes from sessions that never passed')
+    ds_export.add_argument('--include-private', action='store_true', help='keep SCL runs (confidential kit; never publish)')
+    ds_score = ds_commands.add_parser('score', help="compare a model's replies with an exported split")
+    ds_score.add_argument('data', type=Path, help='train.jsonl or val.jsonl from dataset export')
+    ds_score.add_argument('--predictions', type=Path, required=True, help='JSONL rows of {"id": ..., "output": ...}')
     args = parser.parse_args(argv)
     effective_argv = list(sys.argv[1:] if argv is None else argv)
+    if args.command == 'dataset':
+        from .dataset import export, score
+        if args.dataset_command == 'score':
+            missing = [str(p) for p in (args.data, args.predictions) if not p.is_file()]
+            if missing:
+                print(f"chipflow: file not found: {', '.join(missing)}", file=sys.stderr)
+                return 2
+            print(json.dumps(score(args.data, args.predictions), indent=2))
+            return 0
+        missing = [str(p) for p in args.logs if not p.is_file()]
+        if missing:
+            print(f"chipflow: log not found: {', '.join(missing)}", file=sys.stderr)
+            return 2
+        manifest = export(args.logs, args.out, args.val_fraction, args.include_unverified, args.include_private)
+        print(json.dumps({k: manifest[k] for k in ('examples', 'train', 'val', 'kinds', 'answers', 'skipped')}, indent=2))
+        if args.include_private:
+            print('chipflow: this export includes private SCL runs; keep it private', file=sys.stderr)
+        return 0
     if args.command == 'agent':
         return _agent_command(args)
     if args.command == 'mcp':

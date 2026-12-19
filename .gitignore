@@ -25,3 +25,5 @@ toolchains/milestone1/fresh-startup-*/run-evidence/
 !.env.example
 # Agent attempt copies and logs.
 agent-runs/
+# Fine-tuning outputs (adapters, predictions).
+training/out/

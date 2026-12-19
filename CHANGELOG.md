@@ -1,9 +1,16 @@
 # Changelog
 
-## Unreleased (0.2.0.dev1)
+## Unreleased (0.2.0.dev2)
 
 ### Added
 
+- `chipflow dataset export`: agent run logs to chat-format JSONL for LoRA fine-tuning (TRL and LLaMA-Factory),
+  with a manifest. Keeps whole passing paths and every stop, leaves out changes from failed sessions and SCL runs
+  by default, strips absolute paths and checks every example.
+- `chipflow dataset score`: compares a model's replies with an exported split (valid, same decision, exact edits).
+- `scripts/seed_runs.py` and `datasets/seed-v1` (24 examples from 14 planted-problem runs on the open PDK), and
+  LoRA recipes for Qwen2.5-Coder-7B / Qwen3-8B under `training/` (not yet run).
+- The agent log now records the specification and the implementation settings of every attempt.
 - `chipflow agent`: builds, reads the result, applies one rule and builds again in attempt copies; rules for
   floorplan and power-grid errors (with `--allow-floorplan`), setup, hold, routing and antenna failures, and
   handoffs (`needs_rtl_change`, `needs_spec_change`, `needs_review`) when tuning cannot help. No model calls.
@@ -11,6 +18,11 @@
   write, diff, suggest). It reads only under `--root`, writes only to its attempts and refuses any change to the
   clock, reset, I/O, technology, tests or testbenches unless started with `--allow-spec-changes`.
 - A JSON Lines run log (`chipflow.agent.log/1`) of every attempt, decision and tool call, for review and training data.
+
+### Fixed
+
+- `timing_coverage` and `flow_constraints` compared clock periods exactly, so a 9.4 ns clock failed because
+  OpenSTA reads it back as 9.400001 ns. Periods now match within a relative 1e-5. Found by the seed runs.
 
 ## 0.1.0 (19 December 2026)
 

@@ -35,6 +35,14 @@ class StaCorner:
             raise ValueError(f"invalid STA corner {self.name!r}")
 
 
+
+def _same_clock(reported, port: str, period_ns: float) -> bool:
+    """OpenSTA keeps periods in single precision (9.4 ns reads back as 9.400001) and may report seconds."""
+    if len(reported) != 1 or reported[0][0] != port:
+        return False
+    period = reported[0][1]
+    return any(math.isclose(period * scale, period_ns, rel_tol=1e-5) for scale in (1.0, 1e9))
+
 def _tcl(path: Path) -> str:
     text = Path(path).as_posix()  # Tcl takes forward slashes on every OS
     if any(c in text for c in '{}"\\[]$\n'):
@@ -154,8 +162,7 @@ def assess_sta(ev: Evidence, runs: list[tuple[StaCorner, CommandResult, Path]], 
 
     coverage = []
     for corner, s in summaries.items():
-        clocks = [(n, round(p, 6)) for n, p in s["clock"]]
-        if clocks != [(clock, round(period_ns, 6))] and [(n, round(p * 1e9, 6)) for n, p in s["clock"]] != [(clock, round(period_ns, 6))]:
+        if not _same_clock(s["clock"], clock, period_ns):
             coverage.append(f"{corner.name}: clocks {s['clock']} differ from {clock} @ {period_ns:g} ns")
         ports = s["port"]
         for bit in sorted((declared_inputs | declared_outputs | {clock}) - set(ports)):

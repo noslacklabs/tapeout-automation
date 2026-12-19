@@ -112,6 +112,11 @@ class Workspace:
         return "".join(lines)
 
 
+def implementation_of(raw: dict[str, Any]) -> dict[str, Any]:
+    """What an agent may change: the floorplan and the flow tuning."""
+    return {"floorplan": raw.get("floorplan") or {}, "librelane": raw.get("librelane") or {}}
+
+
 def describe_project(project_dir: Path) -> dict[str, Any]:
     raw = read_toml(Path(project_dir) / "chip.toml")
     return {"name": raw.get("project", {}).get("name"), "top": raw.get("project", {}).get("top"),

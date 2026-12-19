@@ -144,7 +144,7 @@ def check_flow_constraints(ev: Evidence, flow_dir: Path, final: Path, metrics: d
             bits[name if width == 1 else f"{name}[{i}]"] = port["direction"]
     text = sdc.read_text(encoding="utf-8")
     clocks = [(float(p), (a or b)) for p, a, b in re.findall(rf"^create_clock\b.*-period\s+([0-9.]+).*{_GET_PORTS}", text, re.M)]
-    if clocks != [(project.clock.period_ns, project.clock.port)]:
+    if len(clocks) != 1 or clocks[0][1] != project.clock.port or not math.isclose(clocks[0][0], project.clock.period_ns, rel_tol=1e-5):
         problems.append(f"final SDC clocks {clocks} differ from project clock {project.clock.port} @ {project.clock.period_ns:g} ns")
     declared_in = {b for row in project.inputs for b in row.bits}
     declared_out = {b for row in project.outputs for b in row.bits}

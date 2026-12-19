@@ -17,7 +17,7 @@ import uuid
 from .log import RunLog
 from .policy import Action, Stop, decide
 from .summary import summarize
-from .workspace import Workspace, file_hashes, read_toml
+from .workspace import Workspace, file_hashes, implementation_of, read_toml, spec_of
 
 
 class AgentError(ValueError):
@@ -105,7 +105,7 @@ def run_agent(project: Path, out: Path, max_attempts: int = 5, allow_floorplan: 
     period = (raw.get("clock") or {}).get("period_ns")
     log.write("session", project=str(workspace.original), target=workspace.target, top=raw.get("project", {}).get("top"),
               settings={"max_attempts": max_attempts, "allow_floorplan": allow_floorplan, "policy": "rules"},
-              files=file_hashes(workspace.original))
+              spec=spec_of(raw), files=file_hashes(workspace.original))
     tried: set[str] = set()
     action: Action | None = None
     attempt_dir = None
@@ -124,7 +124,8 @@ def run_agent(project: Path, out: Path, max_attempts: int = 5, allow_floorplan: 
                                               "timing": [], "design": {}, "flow_errors": [], "stage_errors": {"build": tail}}
         log.write("attempt", attempt=number, dir=str(attempt_dir), actor="rules",
                   change=({"rule": action.rule, "rationale": action.rationale, "edits": edits} if action else None),
-                  diff=workspace.diff(attempt_dir), files=file_hashes(attempt_dir), result=summary)
+                  diff=workspace.diff(attempt_dir), files=file_hashes(attempt_dir),
+                  implementation=implementation_of(read_toml(attempt_dir / "chip.toml")), result=summary)
         echo(f"  exit {summary['exit_code']}: {_brief(summary)}")
         if best is None or summary["exit_code"] < best[1]["exit_code"]:
             best = (attempt_dir, summary)

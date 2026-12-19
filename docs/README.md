@@ -12,6 +12,7 @@
 | [SCL target](scl-target.md) | the SCL C1D 1.2 µm target and the S8 reference chip |
 | [Result contract](result-contract.md) | check states, evidence rules and exit codes |
 | [Agents](agent.md) | `chipflow agent` and the `chipflow mcp` server, their guards and the run log |
+| [Fine-tuning data](dataset.md) | `chipflow dataset export` and `score`, the seed set and a LoRA recipe |
 | [Acceptance projects](acceptance.md) | counter and PWM on both targets, and the planted defects |
 | [CI](ci.md) | what runs on every push |
 

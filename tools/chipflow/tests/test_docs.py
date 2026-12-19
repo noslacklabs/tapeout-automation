@@ -13,7 +13,8 @@ from chipflow.cli import main
 REPO = Path(__file__).resolve().parents[3]
 CURRENT = ["README.md", "docs/README.md", "docs/quickstart.md", "docs/install.md", "docs/new-project.md",
            "docs/adding-a-target.md", "docs/ci.md", "docs/librelane-target.md", "docs/signoff-checks.md",
-           "docs/scl-target.md", "docs/acceptance.md", "docs/agent.md"]
+           "docs/scl-target.md", "docs/acceptance.md", "docs/agent.md",
+           "docs/dataset.md"]
 LINK = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)\s]+)\)")
 IMAGE = re.compile(r"\!\[[^\]]*\]\(([^)\s]+)\)")
 REPO_PATH = re.compile(r"`((?:tools|projects|nix|scripts|docker|toolchains|docs|\.github)/[^`\s<>*]+)`")
@@ -80,7 +81,7 @@ class DocsTests(unittest.TestCase):
                         continue
                     words = shlex.split(line)[1:]
                     command = [w for w in words if not w.startswith("-")][:2]
-                    if command and command[0] not in ("pdk", "toolchain"):
+                    if command and command[0] not in ("pdk", "toolchain", "dataset"):
                         command = command[:1]
                     if words and words[0] == "--version":
                         continue
