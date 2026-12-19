@@ -272,6 +272,52 @@ def _install_command(args) -> int:
         return 2
 
 
+def _toolchain_yosys() -> str | None:
+    value = os.environ.get('CHIPFLOW_TOOLCHAIN')
+    if not value:
+        return None
+    try:
+        from .targets.librelane.toolchain import load_toolchain as load_ll
+        return shutil.which('yosys', path=os.pathsep.join(load_ll(value).search_path))
+    except (ValueError, OSError):
+        return None
+
+
+def _init_command(args) -> int:
+    from .scaffold import ScaffoldError, init_project
+    yosys = args.yosys or shutil.which('yosys') or (_toolchain_yosys() if args.rtl else None)
+    try:
+        written = init_project(args.directory, args.target, args.name, args.top, args.rtl, args.clock, args.reset,
+                               args.reset_active, args.period_ns, args.pdk, yosys, args.force)
+    except ScaffoldError as error:
+        print(f'chipflow: {error}', file=sys.stderr)
+        return 2
+    for path in written:
+        print(f'wrote {path}')
+    chip = Path(args.directory) / 'chip.toml'
+    print(f'Next: review the placeholders in {chip}, then run chipflow build {chip}')
+    return 0
+
+
+def _report_command(args) -> int:
+    from .report import RENDERERS, ReportError, build_report
+    try:
+        report = build_report(args.path, verify=args.verify)
+    except ReportError as error:
+        print(f'chipflow: {error}', file=sys.stderr)
+        return 2
+    text = RENDERERS[args.format](report)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text, encoding='utf-8')
+        print(f'{report.verdict}: report written to {args.out}')
+    else:
+        sys.stdout.write(text)
+    if args.verify and report.changed:
+        return 2
+    return report.exit_code if args.exit_code else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='chipflow', description='Private development foundation; physical-flow adapters are not yet qualified.')
     parser.add_argument('--version', action='version', version=__version__)
@@ -307,10 +353,33 @@ def main(argv: list[str] | None = None) -> int:
     tc_init.add_argument('--lib', action='append', default=[], help='LD_LIBRARY_PATH entry for the flow (repeatable)')
     tc_init.add_argument('--pythonpath', action='append', default=[], help='PYTHONPATH entry for the flow (repeatable)')
     tc_init.add_argument('--force', action='store_true')
+    init_parser = commands.add_parser('init', help='start a project: a working starter design, or your RTL with constraints and pads filled in')
+    init_parser.add_argument('directory', type=Path)
+    init_parser.add_argument('--target', required=True, choices=['librelane', 'scl_c1d'])
+    init_parser.add_argument('--name', help='project name (default: the directory name)')
+    init_parser.add_argument('--top', help='top module (required with --rtl)')
+    init_parser.add_argument('--rtl', type=Path, action='append', default=[], help='existing Verilog file (repeatable); copied into rtl/')
+    init_parser.add_argument('--clock', help='clock port (default: found by name)')
+    init_parser.add_argument('--reset', help='reset port (default: found by name)')
+    init_parser.add_argument('--reset-active', choices=['high', 'low'])
+    init_parser.add_argument('--period-ns', type=float, help='clock period (default 20 for librelane, 100 for scl_c1d)')
+    init_parser.add_argument('--pdk', default='ihp-sg13g2', help='open PDK for the librelane target')
+    init_parser.add_argument('--yosys', help='Yosys executable for reading ports (default: PATH, then CHIPFLOW_TOOLCHAIN)')
+    init_parser.add_argument('--force', action='store_true', help='write into a directory that is not empty')
+    report_parser = commands.add_parser('report', help='summarize a run for people: terminal, Markdown or one HTML file')
+    report_parser.add_argument('path', type=Path, help='run directory, result.json, chip.toml or project directory (newest run)')
+    report_parser.add_argument('--format', choices=['text', 'markdown', 'html'], default='text')
+    report_parser.add_argument('--out', type=Path, help='write to this file instead of the terminal')
+    report_parser.add_argument('--verify', action='store_true', help='recompute artifact and evidence hashes')
+    report_parser.add_argument('--exit-code', action='store_true', help="exit with the run's own exit code (for CI)")
     args = parser.parse_args(argv)
     effective_argv = list(sys.argv[1:] if argv is None else argv)
     if args.command in ('pdk', 'toolchain'):
         return _install_command(args)
+    if args.command == 'init':
+        return _init_command(args)
+    if args.command == 'report':
+        return _report_command(args)
     if getattr(args, 'toolchain', None) is None and args.command in ('doctor', 'build'):
         parser.error('--toolchain is required (or set CHIPFLOW_TOOLCHAIN)')
     try:

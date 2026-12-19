@@ -7,6 +7,8 @@
 | `scl_c1d` | SCL C1D 1.2 µm, 2×2 mm frame; chipflow's own Yosys/OpenROAD/KLayout stages | [S8](projects/s8) | Physical flow, DRC, LVS, presubmit, OpenRCX extraction, shared STA and RTL/gate-level simulation (not yet run on the kit); S8 project checks open (build exits 2) |
 | `librelane` | [LibreLane](https://github.com/librelane/librelane) 3.0.19 on IHP SG13G2 (sky130/gf180 accepted, unqualified) | [counter-ihp](projects/counter-ihp) | Full build exits 0: DRC, LVS, antenna, chipflow's own STA and SDF over 3 corners, SPEF checks, RTL and routed gate-level tests with SDF. Install with Docker or one script: [installing](docs/install.md). See [LibreLane target](docs/librelane-target.md) and [shared signoff checks](docs/signoff-checks.md) |
 
+Start a project with `chipflow init` and read a run with `chipflow report` ([new projects and reports](docs/new-project.md)).
+
 Each target lives in `tools/chipflow/chipflow/targets/<id>/`. The SCL target keeps its process profile (pad frame, layers, vias, rails, assembly and P&R values) and its stages there; the shared engine (project contract, runner, result contract, elaboration and netlist checks) is in `config/`, `runner/` and `stages/`.
 
 The rest of this page describes the SCL target; S8 is the reference project used to exercise it.
