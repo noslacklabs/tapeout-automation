@@ -1,0 +1,7 @@
+**
+!nix/
+!scripts/setup-open-toolchain.sh
+!tools/chipflow/
+tools/chipflow/build/
+**/__pycache__/
+**/*.egg-info/

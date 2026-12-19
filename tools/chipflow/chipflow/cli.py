@@ -247,26 +247,72 @@ def _librelane_command(args, argv: list[str]) -> int | None:
         raise
 
 
+def _default_toolchain() -> Path | None:
+    """The container image sets CHIPFLOW_TOOLCHAIN; an explicit --toolchain always wins."""
+    value = os.environ.get('CHIPFLOW_TOOLCHAIN')
+    return Path(value) if value else None
+
+
+def _install_command(args) -> int:
+    from .install import PDKS, InstallError, init_toolchain, install_pdk
+    try:
+        if args.command == 'pdk' and args.pdk_command == 'list':
+            for source in PDKS.values():
+                print(f'{source.name}\t{source.commit}\t{source.url}\t(pinned by {source.pinned_by})')
+            return 0
+        if args.command == 'pdk':
+            print(install_pdk(args.name, args.prefix))
+            return 0
+        init_toolchain(args.out, args.librelane, args.pdk_root, args.tools, args.lib, args.pythonpath,
+                       args.pdk, args.force)
+        print(f'Wrote {args.out}; check it with: chipflow doctor --toolchain {args.out}')
+        return 0
+    except InstallError as error:
+        print(f'chipflow: {error}', file=sys.stderr)
+        return 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='chipflow', description='Private development foundation; physical-flow adapters are not yet qualified.')
     parser.add_argument('--version', action='version', version=__version__)
     commands = parser.add_subparsers(dest='command', required=True)
     env_parser = commands.add_parser('doctor', help='check pinned tools/data; optionally run tiny synthesis and geometry probes')
-    env_parser.add_argument('--toolchain', type=Path, required=True)
+    env_parser.add_argument('--toolchain', type=Path, default=_default_toolchain())
     env_parser.add_argument('--run-root', type=Path)
     env_parser.add_argument('--probe', action='store_true')
     env_parser.add_argument('--pdk', default='ihp-sg13g2', help='PDK to check (LibreLane toolchains only)')
     validate = commands.add_parser('validate', help='validate project syntax, elaborated RTL, constraints and pad mapping')
     validate.add_argument('project', type=Path)
     validate.add_argument('--structure-only', action='store_true', help='explicitly limit success to structural schema/path checks')
-    validate.add_argument('--toolchain', type=Path)
+    validate.add_argument('--toolchain', type=Path, default=_default_toolchain())
     validate.add_argument('--json', type=Path)
     build = commands.add_parser('build', help='snapshot preflight; execute physical flow when adapters and toolchain are available')
     build.add_argument('project', type=Path)
-    build.add_argument('--toolchain', type=Path, required=True)
+    build.add_argument('--toolchain', type=Path, default=_default_toolchain())
     build.add_argument('--preflight-only', action='store_true', help='stop after preflight validation')
+    pdk_parser = commands.add_parser('pdk', help='install or list pinned open PDKs')
+    pdk_commands = pdk_parser.add_subparsers(dest='pdk_command', required=True)
+    pdk_install = pdk_commands.add_parser('install', help='fetch the pinned commit of an open PDK')
+    pdk_install.add_argument('name', help='open PDK name, for example ihp-sg13g2')
+    pdk_install.add_argument('--prefix', type=Path, default=Path(os.environ.get('CHIPFLOW_HOME', '~/.local/share/chipflow')).expanduser() / 'pdks')
+    pdk_commands.add_parser('list', help='list the open PDKs chipflow can install')
+    tc_parser = commands.add_parser('toolchain', help='write toolchain files')
+    tc_commands = tc_parser.add_subparsers(dest='toolchain_command', required=True)
+    tc_init = tc_commands.add_parser('init', help='find LibreLane, the flow tools and a PDK checkout; write a toolchain TOML')
+    tc_init.add_argument('--out', type=Path, required=True)
+    tc_init.add_argument('--librelane', type=Path, required=True, help='LibreLane executable')
+    tc_init.add_argument('--pdk-root', type=Path, required=True, help='PDK checkout (from chipflow pdk install)')
+    tc_init.add_argument('--pdk', default='ihp-sg13g2')
+    tc_init.add_argument('--tools', action='append', default=[], help='directory to search for tools (repeatable; default PATH)')
+    tc_init.add_argument('--lib', action='append', default=[], help='LD_LIBRARY_PATH entry for the flow (repeatable)')
+    tc_init.add_argument('--pythonpath', action='append', default=[], help='PYTHONPATH entry for the flow (repeatable)')
+    tc_init.add_argument('--force', action='store_true')
     args = parser.parse_args(argv)
     effective_argv = list(sys.argv[1:] if argv is None else argv)
+    if args.command in ('pdk', 'toolchain'):
+        return _install_command(args)
+    if getattr(args, 'toolchain', None) is None and args.command in ('doctor', 'build'):
+        parser.error('--toolchain is required (or set CHIPFLOW_TOOLCHAIN)')
     try:
         librelane = _librelane_command(args, effective_argv)
         if librelane is not None:

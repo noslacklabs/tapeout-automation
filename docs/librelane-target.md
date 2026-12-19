@@ -50,21 +50,9 @@ listed as signoff blockers.
 
 ## Setting up the environment
 
-The reference setup, until Part 4 packages it as a container:
-
-1. Tools from nixpkgs: `openroad`, `yosys`, `magic-vlsi`, `netgen-vlsi`, `klayout`, `verilator`, `iverilog`, `ruby`.
-2. A Python venv on the **same Python version the tools embed** (3.14 for the nixpkgs builds above), created with
-   `--system-site-packages` from a Python that has `tkinter`; then `pip install librelane==3.0.19`.
-   Put the venv's `bin` first in `environment.path` and its site-packages in `environment.pythonpath`.
-3. `git clone https://github.com/IHP-GmbH/IHP-Open-PDK` and check out `c4b8b4e5e7a05f375cca3815d51b3a37721fbf5c`.
-   Newer PDK commits use variable names LibreLane 3.0.19 does not read.
-4. Copy the example toolchain to `toolchains/local.librelane.toml` and run:
-
-```bash
-chipflow doctor --toolchain toolchains/local.librelane.toml --pdk ihp-sg13g2
-chipflow validate projects/counter-ihp/chip.toml --toolchain toolchains/local.librelane.toml
-chipflow build projects/counter-ihp/chip.toml --toolchain toolchains/local.librelane.toml
-```
+Use the Docker image or the setup script in [installing the open toolchain](install.md). Both pin every tool, the
+Python packages and the PDK commit, and write the toolchain file for you. A hand-written toolchain file
+(`toolchains/librelane-ihp.example.toml`) still works and is checked the same way by `chipflow doctor`.
 
 ## Limits
 
