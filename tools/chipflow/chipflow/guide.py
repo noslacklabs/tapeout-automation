@@ -359,7 +359,7 @@ def create_project(source: str | Path | dict, directory: Path, force: bool = Fal
     write("AGENTS.md", project_agents_md(spec), keep=force)
     write(DRAFT, "This project is a draft made from spec.toml: agents may write rtl/ and tb/ in place.\n"
                  "Delete this file (or call finish_project) once the build passes and a person has read the tests.\n")
-    return {"project": str(directory), "written": [str(p.relative_to(directory)) for p in written],
+    return {"project": str(directory), "written": [p.relative_to(directory).as_posix() for p in written],
             "warnings": checked["warnings"],
             "next": [f"write the logic in {sources[0]}",
                      f"complete the {len(spec['behaviour'])} checks in tb/{d.top}_tb.v",
