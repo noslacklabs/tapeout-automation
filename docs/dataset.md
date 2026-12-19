@@ -62,18 +62,55 @@ bugs, one clean copy), each run through `chipflow agent` on chipflow 0.2.0.dev2.
 The first pass of these runs found a real bug: a 9.4 ns clock failed `timing_coverage` because OpenSTA reads the
 period back as 9.400001. It is fixed, and the set was made after the fix.
 
-**Limits.** This is a seed to prove the pipeline, not enough to train on: a useful LoRA needs hundreds to thousands
+**Limits.** This is a seed to prove the pipeline, not enough to train on (see seed-v2 below): a useful LoRA needs hundreds to thousands
 of decisions, from more designs and more kinds of failure (hold, routing, antenna and congestion are not in it yet).
 The labels are the rule policy's choices, so a model trained only on them can at best match the rules; it learns
 something new only from sessions where people or other agents made the changes. The dataset is under the
 repository's Apache-2.0 licence.
+
+## The larger set: `datasets/seed-v2`
+
+seed-v1's runs plus 101 sessions on eight more public designs in `scripts/seed-designs` (UART transmitter, LFSR,
+8x8 multiplier, ALU, four-entry FIFO, CRC-8, popcount, multiply-accumulate), each a `spec.toml` with RTL and a
+self-checking testbench that passes every required check on IHP. `scripts/seed_runs.py --set designs` makes each
+variant through the guided flow and plants one problem: die too small (45% and 60% of the baseline side with
+`--allow-floorplan`, 55% without, 75% to land just above), clocks at 60%, 88%, 95% and 110% of the baseline path,
+large clock uncertainty with zero input hold delay, 92% placement density, two RTL bugs, and a clean copy. Run on
+chipflow 0.2.0.dev3 and later, 19 December 2026.
+
+| | |
+|---|---|
+| examples | 184 (144 train, 40 validation), 69 changes and 115 stops; 209 with `--include-unverified` |
+| answers | done 64, die growth 63, needs_rtl_change 25, needs_spec_change 20, needs_review 6, setup margin 4, delay synthesis 2 |
+| designs | 18 to 21 examples each for the eight new designs, 13 counter, 11 PWM |
+| left out | 25 changes from sessions that never passed (setup ladders that did not close, hold repair) |
+
+What the runs showed, which the data now carries:
+
+- **Die size** is the rule that works best: every too-small die passed after one to four 25% growth steps.
+- **Setup tuning rarely closes.** Of 12 timing sessions that needed tuning, 4 passed. The others are limited by the
+  4 ns I/O delays the starter constraints write, which no resizer margin or synthesis strategy can shorten, so the
+  rules spend three builds before handing off with `needs_rtl_change`.
+- **Hold**: zero input hold delay with 0.9 ns uncertainty made the hold repair run out of room (`RSZ-0060`,
+  `DPL-0038`); the rules stop with `needs_review` or `needs_spec_change`. No hold rule closed a design.
+- **Routing and antenna rules never fired**: these designs route cleanly even at 92% density (which instead stops
+  placement, `DPL-0038` or `GPL-0301`, and grows the die).
+
+The first builds of these designs also found a chipflow bug, fixed before the runs: OpenSTA writes SDF
+conditions Icarus rejects, so gate-level timing simulation failed on seven of the eight designs.
+
+**Limits.** Still small for a LoRA, and lopsided: die growth and stops make up most of it, while setup, hold and
+routing changes are rare or absent, because the designs are small and the rules rarely succeed there. The labels
+remain the rule policy's choices. It is enough to check that a fine-tuned model learns the format and the easy
+decisions; teaching better decisions than the rules needs sessions where people or a stronger model made the
+changes, which `chipflow agent --model-url` now logs in the same format.
 
 ## Training recipe (not run yet)
 
 Two equivalent recipes, both for one 24 GB GPU with 4-bit QLoRA. Neither has been run: there is no GPU here, and
 the base model weights come from Hugging Face, which needs a download on the training machine.
 
-- LLaMA-Factory: `training/llamafactory-qwen2.5-coder-7b-lora.yaml` (reads `datasets/seed-v1` through its
+- LLaMA-Factory: `training/llamafactory-qwen2.5-coder-7b-lora.yaml` (reads `datasets/seed-v2` through its
   `dataset_info.json`; for Qwen3-8B change the model and set `template: qwen3`).
 - TRL: `training/train_trl.py` trains on the answer only (prompt/completion split), saves the adapter under
   `training/out/`, and writes greedy replies on the validation split to `training/out/predictions.jsonl`.

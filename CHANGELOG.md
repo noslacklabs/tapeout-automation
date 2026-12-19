@@ -1,8 +1,13 @@
 # Changelog
 
-## Unreleased (0.2.0.dev3)
+## Unreleased (0.2.0.dev4)
 
 ### Added
+
+- `datasets/seed-v2`: 184 checked decisions (209 with unverified ones) from 115 agent sessions on ten public
+  designs, eight of them new in `scripts/seed-designs` with specs, RTL and self-checking testbenches;
+  `scripts/seed_runs.py --set designs` plants die, clock, hold, density and RTL problems through the guided flow.
+  The training recipes now read seed-v2.
 
 - Guided flow for any AI agent: `chipflow spec questions|check|create` and the MCP tools `spec_questions`,
   `check_spec`, `create_project`, `agent_loop` and `finish_project`, plus the MCP prompt `design_chip`. A spec file

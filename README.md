@@ -78,7 +78,7 @@ Start with the [docs index](docs/README.md). Most used: [quickstart](docs/quicks
 cd tools/chipflow && python -m unittest discover -s tests
 ```
 
-279 tests run without any EDA tool; tests that need Icarus or Yosys run when `CHIPFLOW_TEST_IVERILOG_BIN` and
+280 tests run without any EDA tool; tests that need Icarus or Yosys run when `CHIPFLOW_TEST_IVERILOG_BIN` and
 `CHIPFLOW_TEST_YOSYS` are set, and tests that need the SCL kit skip themselves. CI runs all of this on every push,
 plus the [acceptance builds](docs/acceptance.md) ([CI](docs/ci.md)).
 
@@ -88,4 +88,4 @@ control.
 ## Licence
 
 Apache-2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)), copyright 2026 NoSlack Labs. This covers the code, the docs and
-`datasets/seed-v1`. It does not cover the SCL kit or any other foundry material, which is never in this repository.
+the datasets in `datasets/`. It does not cover the SCL kit or any other foundry material, which is never in this repository.

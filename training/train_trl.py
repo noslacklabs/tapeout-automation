@@ -4,8 +4,8 @@ NOT RUN YET. Needs a CUDA GPU (about 24 GB with --four-bit for a 7-8B model) and
     pip install "torch" "transformers>=4.51" "trl>=0.19" "peft>=0.15" "datasets" "bitsandbytes"
 Nothing is uploaded: the adapter and predictions are written to --out only.
 
-    python training/train_trl.py --data datasets/seed-v1 --base Qwen/Qwen2.5-Coder-7B-Instruct --four-bit
-    chipflow dataset score datasets/seed-v1/val.jsonl --predictions training/out/predictions.jsonl
+    python training/train_trl.py --data datasets/seed-v2 --base Qwen/Qwen2.5-Coder-7B-Instruct --four-bit
+    chipflow dataset score datasets/seed-v2/val.jsonl --predictions training/out/predictions.jsonl
 """
 from __future__ import annotations
 

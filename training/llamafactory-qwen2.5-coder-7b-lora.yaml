@@ -18,8 +18,8 @@ lora_rank: 16
 lora_alpha: 32
 lora_dropout: 0.05
 
-### dataset (written by: chipflow dataset export LOGS... --out datasets/seed-v1)
-dataset_dir: datasets/seed-v1
+### dataset (written by: chipflow dataset export LOGS... --out datasets/seed-v2)
+dataset_dir: datasets/seed-v2
 dataset: chipflow_agent
 eval_dataset: chipflow_agent_val
 template: qwen
