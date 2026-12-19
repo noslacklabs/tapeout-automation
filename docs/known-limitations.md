@@ -1,5 +1,8 @@
 # Known limitations
 
+> SCL target. The LibreLane target's limits are in [LibreLane target](librelane-target.md#limits) and
+> [installing](install.md#limits).
+
 The current reference binding is [reference/milestone1/limitations.json](../reference/milestone1/limitations.json).
 The initial historical binding is preserved in `reference/s8/limitations.json`.
 Its scope binds the process version and historical S8 input hashes. It records

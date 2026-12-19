@@ -1,5 +1,8 @@
 # Current support and qualification boundary
 
+> As of November 2026, for the SCL target only. The LibreLane target's scope and limits are in
+> [LibreLane target](librelane-target.md); the current state of both is in the [README](../README.md).
+
 `chipflow` is a generic engine for supported chip projects. Its current scope is
 synchronous, single-clock digital standard-cell designs within the **SCL C1D
 1.2 µm, 2×2 mm frame profile**, rather than reuse across technologies. A project

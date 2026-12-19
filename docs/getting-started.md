@@ -1,5 +1,8 @@
 # Getting started with the foundation
 
+> This page covers the SCL target on a local WSL setup and describes it as of November 2026. For the open
+> toolchain, start with the [quickstart](quickstart.md).
+
 `chipflow` separates three things: the generic engine coordinates runs, tools and
 evidence; the SCL C1D 1.2 µm technology profile defines the currently supported
 2×2 mm frame, cells and pad rules; each chip project supplies RTL, configuration,
