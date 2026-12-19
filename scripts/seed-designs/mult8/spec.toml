@@ -1,0 +1,31 @@
+schema = "chipflow.spec/1"
+name = "mult8"
+top = "mult8"
+target = "librelane"
+summary = "Registered 8x8 unsigned multiplier: inputs are captured on one edge, the product appears on the next."
+behaviour = [
+    "after reset p is 0",
+    "3 times 5 gives 15 two cycles later",
+    "255 times 255 gives 65025",
+    "a run of products matches a reference model",
+]
+
+[clock]
+port = "clk"
+period_ns = 20.0
+
+[reset]
+port = "rst_n"
+active = "low"
+
+[[inputs]]
+name = "a"
+width = 8
+
+[[inputs]]
+name = "b"
+width = 8
+
+[[outputs]]
+name = "p"
+width = 16

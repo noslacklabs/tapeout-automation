@@ -32,6 +32,10 @@
 
 ### Fixed
 
+- Gate-level timing simulation: OpenSTA writes some SDF conditions without parentheses (`COND B1 == 1'b0`),
+  which Icarus rejects and then stops annotating delays, so `routed_tests` and `sdf_annotation_probe` failed on
+  designs whose cells have conditional delays (an ALU, a FIFO, a multiplier). chipflow now simulates with a
+  recorded copy of each SDF with those conditions parenthesized. Found by the dataset seed designs.
 - `timing_coverage` and `flow_constraints` failed or stopped on designs where clock tree synthesis adds a dummy
   load cell (`clkload<N>`), whose output drives nothing and so has no parasitics. Those cells are now ignored;
   any other driver without parasitics is still reported, by name. Found by the guided-flow test.

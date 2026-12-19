@@ -1,0 +1,27 @@
+schema = "chipflow.spec/1"
+name = "popcount16"
+top = "popcount16"
+target = "librelane"
+summary = "Registered population count: count is the number of ones in the 16-bit input, one cycle later."
+behaviour = [
+    "after reset count is 0",
+    "all ones gives 16",
+    "a single one gives 1",
+    "a run of inputs matches a reference model",
+]
+
+[clock]
+port = "clk"
+period_ns = 20.0
+
+[reset]
+port = "rst_n"
+active = "low"
+
+[[inputs]]
+name = "x"
+width = 16
+
+[[outputs]]
+name = "count"
+width = 5

@@ -149,6 +149,9 @@ def _routed_tests_stage(run_dir: Path, project: LibreLaneProject, toolchain: Lib
                            failure_kind="infrastructure")
     record = sim.icarus_cell_models(models, stage / "cells.v")
     atomic_write_json(stage / "cell-models.json", record)
+    copies = [sim.icarus_sdf(s.path, stage / f"chip-{s.kind}.icarus.sdf") for s in sdfs]
+    atomic_write_json(stage / "sdf-copies.json", copies)
+    sdfs = [sim.SdfRun(s.kind, stage / f"chip-{s.kind}.icarus.sdf") for s in sdfs]
     outputs = tuple(row.port for row in project.outputs)
     iverilog, vvp = toolchain.simulators["iverilog"], toolchain.simulators["vvp"]
     test_checks, probe_checks = [], []
@@ -161,7 +164,7 @@ def _routed_tests_stage(run_dir: Path, project: LibreLaneProject, toolchain: Lib
         test_checks.append(sim.assess_tests(ev, "routed_tests", [plain, *timed], test.expected_passes))
         probe_checks.append(sim.assess_probe(ev, plain, timed))
     checks = (_merge("routed_tests", test_checks, ev), _merge("sdf_annotation_probe", probe_checks, ev))
-    return _stage_for("routed_tests", checks, (_art(run_dir, stage / "cell-models.json"),))
+    return _stage_for("routed_tests", checks, (_art(run_dir, stage / "cell-models.json"), _art(run_dir, stage / "sdf-copies.json")))
 
 
 def _flow_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneToolchain, inputs: dict[str, str]) -> tuple[StageResult, Path]:

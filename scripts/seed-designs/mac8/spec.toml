@@ -1,0 +1,39 @@
+schema = "chipflow.spec/1"
+name = "mac8"
+top = "mac8"
+target = "librelane"
+summary = "Multiply-accumulate: each valid cycle adds a times b (8-bit unsigned) to a 20-bit accumulator; clear zeroes it."
+behaviour = [
+    "after reset acc is 0",
+    "one valid 7 times 6 gives 42",
+    "products accumulate and wrap at 20 bits",
+    "clear zeroes the accumulator",
+]
+
+[clock]
+port = "clk"
+period_ns = 20.0
+
+[reset]
+port = "rst_n"
+active = "low"
+
+[[inputs]]
+name = "valid"
+width = 1
+
+[[inputs]]
+name = "clear"
+width = 1
+
+[[inputs]]
+name = "a"
+width = 8
+
+[[inputs]]
+name = "b"
+width = 8
+
+[[outputs]]
+name = "acc"
+width = 20

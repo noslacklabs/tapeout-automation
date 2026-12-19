@@ -1,0 +1,39 @@
+schema = "chipflow.spec/1"
+name = "alu8"
+top = "alu8"
+target = "librelane"
+summary = "Registered 8-bit ALU: op 0 add, 1 subtract, 2 and, 3 xor; zero flags a zero result."
+behaviour = [
+    "after reset y is 0 and zero is 1",
+    "add and subtract wrap modulo 256",
+    "and and xor work bit by bit",
+    "zero is 1 exactly when y is 0",
+]
+
+[clock]
+port = "clk"
+period_ns = 20.0
+
+[reset]
+port = "rst_n"
+active = "low"
+
+[[inputs]]
+name = "op"
+width = 2
+
+[[inputs]]
+name = "a"
+width = 8
+
+[[inputs]]
+name = "b"
+width = 8
+
+[[outputs]]
+name = "y"
+width = 8
+
+[[outputs]]
+name = "zero"
+width = 1

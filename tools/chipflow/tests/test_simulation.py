@@ -133,5 +133,23 @@ class IcarusTests(unittest.TestCase):
             self.assertTrue(result.succeeded, Path(result.stderr_log).read_text())
 
 
+
+class IcarusSdfTests(unittest.TestCase):
+    def test_bare_conditions_are_parenthesized(self):
+        # Found by the dataset seed runs: OpenSTA's COND without parentheses stopped Icarus annotating.
+        from chipflow.signoff.sim import icarus_sdf
+        with tempfile.TemporaryDirectory() as tmp:
+            src, dst = Path(tmp) / "a.sdf", Path(tmp) / "b.sdf"
+            src.write_text("    (COND B1 == 1'b0\n     (IOPATH A1 X (0.1::0.2) (0.1::0.2)))\n"
+                           "    (COND A1 == 1'b0 & A2 == 1'b1\n     (IOPATH B1 X (1::1) (1::1)))\n"
+                           "    (COND (A1 == 1'b0 && A2 == 1'b1)\n     (IOPATH B1 Y (1::1) (1::1)))\n")
+            record = icarus_sdf(src, dst)
+            text = dst.read_text()
+            self.assertEqual(record["conditions_rewritten"], 2)
+            self.assertIn("(COND (B1 == 1'b0)\n", text)
+            self.assertIn("(COND (A1 == 1'b0 && A2 == 1'b1)\n     (IOPATH B1 X", text)
+            self.assertEqual(text.count("IOPATH"), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

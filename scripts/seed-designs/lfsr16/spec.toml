@@ -1,0 +1,39 @@
+schema = "chipflow.spec/1"
+name = "lfsr16"
+top = "lfsr16"
+target = "librelane"
+summary = "16-bit Fibonacci LFSR (taps 16,14,13,11) with enable and a seed load; q shows the low byte."
+behaviour = [
+    "after reset the state is 0xACE1",
+    "load copies the seed into the state",
+    "enabled, it steps through the maximal-length sequence",
+    "disabled, the state holds",
+]
+
+[clock]
+port = "clk"
+period_ns = 20.0
+
+[reset]
+port = "rst_n"
+active = "low"
+
+[[inputs]]
+name = "en"
+width = 1
+
+[[inputs]]
+name = "load"
+width = 1
+
+[[inputs]]
+name = "seed"
+width = 8
+
+[[outputs]]
+name = "q"
+width = 8
+
+[[outputs]]
+name = "msb"
+width = 1

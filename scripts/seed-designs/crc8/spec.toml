@@ -1,0 +1,35 @@
+schema = "chipflow.spec/1"
+name = "crc8"
+top = "crc8"
+target = "librelane"
+summary = "Byte-wide CRC-8 (polynomial 0x07, initial 0x00): each valid byte updates the CRC in one cycle; clear restarts it."
+behaviour = [
+    "after reset crc is 0",
+    "the CRC of the bytes 1 to 9 matches the reference",
+    "bytes without valid leave the crc unchanged",
+    "clear sets the crc back to 0",
+]
+
+[clock]
+port = "clk"
+period_ns = 20.0
+
+[reset]
+port = "rst_n"
+active = "low"
+
+[[inputs]]
+name = "valid"
+width = 1
+
+[[inputs]]
+name = "clear"
+width = 1
+
+[[inputs]]
+name = "data"
+width = 8
+
+[[outputs]]
+name = "crc"
+width = 8

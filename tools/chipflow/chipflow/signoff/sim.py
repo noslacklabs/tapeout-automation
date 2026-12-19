@@ -10,7 +10,8 @@ must change exactly at a clock edge; with each SDF, strictly after it.
 Simulator: Icarus Verilog. Its own limits are recorded, not hidden: SDF timing
 checks are ignored (setup/hold is the STA's job), and edge-sensitive ``ifnone``
 paths, which Icarus rejects, are removed from a recorded working copy of the
-cell models. Icarus takes the min:typ:max choice from ``-T``, not from
+cell models, and bare ``COND`` expressions in OpenSTA's SDF are parenthesized
+in a recorded working copy of each SDF. Icarus takes the min:typ:max choice from ``-T``, not from
 ``$sdf_annotate``; OpenSTA's per-corner SDFs carry early::late triples with no
 typical value, so the fast corner runs with early delays (``-Tmin``) and the
 typical and slow corners with late delays (``-Tmax``). Interconnect delays are
@@ -46,6 +47,26 @@ class Testbench:
 class SdfRun:
     kind: str     # "min", "typ" or "max"
     path: Path
+
+
+_BARE_COND = re.compile(r"^(\s*\(COND\s+)(?!\()(.*\S)\s*$", re.M)
+
+
+def _cond_expr(expr: str) -> str:
+    return re.sub(r"(?<![&|])([&|])(?![&|])", r"\1\1", expr)
+
+
+def icarus_sdf(source: Path, destination: Path) -> dict:
+    """Copy an SDF for Icarus: wrap bare COND expressions in parentheses and use && and || in them.
+
+    OpenSTA writes ``(COND B1 == 1'b0`` and ``A1 == 1'b0 & A2 == 1'b0``; Icarus accepts only a parenthesized
+    expression and stops annotating after a few errors. Delays and paths are copied unchanged.
+    """
+    text = source.read_text(encoding="utf-8", errors="replace")
+    fixed, count = _BARE_COND.subn(lambda m: f"{m.group(1)}({_cond_expr(m.group(2))})", text)
+    destination.write_text(fixed, encoding="utf-8")
+    return {"source": str(source), "source_sha256": sha256_file(source), "copy": str(destination),
+            "copy_sha256": sha256_file(destination), "conditions_rewritten": count}
 
 
 def icarus_cell_models(source: Path, destination: Path) -> dict:

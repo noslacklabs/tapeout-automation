@@ -1,0 +1,35 @@
+schema = "chipflow.spec/1"
+name = "uart-tx"
+top = "uart_tx"
+target = "librelane"
+summary = "UART transmitter, 8N1, one bit every 4 clock cycles: start, 8 data bits LSB first, stop."
+behaviour = [
+    "after reset tx is high and busy is low",
+    "start sends a low start bit and raises busy",
+    "the data bits follow LSB first, 4 cycles each",
+    "a high stop bit ends the frame and busy falls",
+]
+
+[clock]
+port = "clk"
+period_ns = 20.0
+
+[reset]
+port = "rst_n"
+active = "low"
+
+[[inputs]]
+name = "start"
+width = 1
+
+[[inputs]]
+name = "data"
+width = 8
+
+[[outputs]]
+name = "tx"
+width = 1
+
+[[outputs]]
+name = "busy"
+width = 1

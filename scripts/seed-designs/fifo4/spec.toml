@@ -1,0 +1,43 @@
+schema = "chipflow.spec/1"
+name = "fifo4"
+top = "fifo4"
+target = "librelane"
+summary = "Four-entry 8-bit FIFO with push, pop, full and empty; pushes when full and pops when empty are ignored."
+behaviour = [
+    "after reset the FIFO is empty and not full",
+    "four pushes make it full",
+    "pops return the data in order",
+    "a pop when empty is ignored",
+]
+
+[clock]
+port = "clk"
+period_ns = 20.0
+
+[reset]
+port = "rst_n"
+active = "low"
+
+[[inputs]]
+name = "push"
+width = 1
+
+[[inputs]]
+name = "pop"
+width = 1
+
+[[inputs]]
+name = "din"
+width = 8
+
+[[outputs]]
+name = "dout"
+width = 8
+
+[[outputs]]
+name = "full"
+width = 1
+
+[[outputs]]
+name = "empty"
+width = 1
