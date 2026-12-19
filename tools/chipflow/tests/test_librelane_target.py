@@ -182,6 +182,9 @@ fi
 """
 
 
+POSIX_ONLY = unittest.skipIf(os.name == "nt", "uses POSIX shell stand-ins for EDA tools; the open toolchain is Linux-only")
+
+
 def _exe(path: Path, text: str) -> Path:
     path.write_text(text)
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -246,6 +249,7 @@ def checks(result: dict) -> dict[str, str]:
     return {c["id"]: c["status"] for s in result["stages"] for c in s["checks"]}
 
 
+@POSIX_ONLY
 class LibreLaneBuildTests(unittest.TestCase):
     def run_mode(self, mode: str, **kwargs) -> tuple[int, dict[str, str], dict]:
         with tempfile.TemporaryDirectory() as tmp:

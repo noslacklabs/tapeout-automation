@@ -77,7 +77,7 @@ def helper_module(instance: str, sdf: SdfRun | None, clock: str, outputs: tuple[
         raise ValueError("probe needs plain output port names")
     lines = ["`timescale 1ns/1ps", "module chipflow_helper;"]
     if sdf:
-        path = str(sdf.path)
+        path = Path(sdf.path).as_posix()  # Verilog strings: forward slashes on every OS
         if '"' in path or "\\" in path:
             raise ValueError(f"SDF path not safe for Verilog: {path}")
         lines.append(f'  initial $sdf_annotate("{path}", {scope});')

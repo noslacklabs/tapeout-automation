@@ -13,10 +13,13 @@ from unittest import mock
 
 from chipflow import install
 from chipflow.cli import main
-from chipflow.install import InstallError, PdkSource, check_pdk, init_toolchain, install_pdk
+from chipflow.install import InstallError, PdkSource, check_pdk, init_toolchain, install_pdk, remove_tree
 from chipflow.targets.librelane.toolchain import FLOW_TOOLS, load_toolchain
 
 GIT = shutil.which("git")
+
+
+POSIX_ONLY = unittest.skipIf(os.name == "nt", "uses POSIX shell stand-ins for EDA tools; the open toolchain is Linux-only")
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -36,7 +39,7 @@ def _executable(path: Path, text: str = "#!/bin/sh\necho ok\n") -> Path:
 class InstallTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp)
+        self.addCleanup(remove_tree, self.tmp)
         remote = self.tmp / "remote"
         (remote / "ihp-sg13g2/libs.tech/librelane").mkdir(parents=True)
         (remote / "ihp-sg13g2/libs.tech/librelane/config.tcl").write_text("set ::env(X) 1\n")
@@ -85,6 +88,7 @@ class InstallTests(unittest.TestCase):
                 _executable(bin_dir / tool)
         return bin_dir
 
+    @POSIX_ONLY
     def test_toolchain_init_writes_a_loadable_file_without_guessing_paths(self):
         root = install_pdk("ihp-sg13g2", self.tmp / "pdks", log=lambda _: None)
         librelane = _executable(self.tmp / "venv/bin/librelane")
@@ -98,6 +102,7 @@ class InstallTests(unittest.TestCase):
         with self.assertRaisesRegex(InstallError, "exists"):
             init_toolchain(out, librelane, root, [str(self.tmp / "tools/bin")])
 
+    @POSIX_ONLY
     def test_toolchain_init_names_missing_tools_and_omits_an_incomplete_simulator(self):
         root = install_pdk("ihp-sg13g2", self.tmp / "pdks", log=lambda _: None)
         librelane = _executable(self.tmp / "venv/bin/librelane")
@@ -107,6 +112,7 @@ class InstallTests(unittest.TestCase):
         init_toolchain(self.tmp / "b.toml", librelane, root, [str(self._tools(("vvp",)))])
         self.assertNotIn("simulator", tomllib.loads((self.tmp / "b.toml").read_text()))
 
+    @POSIX_ONLY
     def test_toolchain_init_rejects_a_checkout_at_another_commit(self):
         other = self.tmp / "other"
         shutil.copytree(self.tmp / "remote", other)

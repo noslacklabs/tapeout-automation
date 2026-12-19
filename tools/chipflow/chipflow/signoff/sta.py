@@ -36,7 +36,7 @@ class StaCorner:
 
 
 def _tcl(path: Path) -> str:
-    text = str(path)
+    text = Path(path).as_posix()  # Tcl takes forward slashes on every OS
     if any(c in text for c in '{}"\\[]$\n'):
         raise ValueError(f"path not safe for Tcl: {text}")
     return "{" + text + "}"

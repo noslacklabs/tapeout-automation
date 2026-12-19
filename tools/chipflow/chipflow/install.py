@@ -11,7 +11,9 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
+import sys
 from typing import Callable, Sequence
 
 from chipflow.targets.librelane.toolchain import FLOW_TOOLS, SIMULATION_TOOLS
@@ -85,7 +87,7 @@ def install_pdk(name: str, prefix: Path, git: str = "git", runner: Runner = subp
     prefix.mkdir(parents=True, exist_ok=True)
     partial = prefix / f".{source.directory}.partial"
     if partial.exists():  # an interrupted earlier run of this installer; it only ever holds our checkout
-        shutil.rmtree(partial)
+        remove_tree(partial)
     partial.mkdir()
     log(f"fetching {source.url} at {source.commit} (pinned by {source.pinned_by})")
     _git(git, ["init", "-q"], runner, partial)
@@ -98,6 +100,17 @@ def install_pdk(name: str, prefix: Path, git: str = "git", runner: Runner = subp
     partial.rename(root)
     log(f"{name} installed at {root}")
     return root
+
+
+def remove_tree(path: Path) -> None:
+    """shutil.rmtree that also removes git's read-only object files on Windows."""
+    def retry(func, name, _):
+        os.chmod(name, stat.S_IWRITE)
+        func(name)
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=retry)
+    else:
+        shutil.rmtree(path, onerror=retry)
 
 
 def _find(tool: str, dirs: Sequence[str]) -> str | None:

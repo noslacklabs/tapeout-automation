@@ -55,6 +55,8 @@ jobs:
       - name: Unit tests with real Yosys and Icarus
         working-directory: tools/chipflow
         run: |
+          # The venv's klayout wheel loads libstdc++ from the pinned runtime libraries, as the flow does.
+          LD_LIBRARY_PATH="$PREFIX/runtime-libs/lib" \
           CHIPFLOW_TEST_IVERILOG_BIN="$PREFIX/tools/bin" CHIPFLOW_TEST_YOSYS="$PREFIX/tools/bin/yosys" \
             "$PREFIX/venv/bin/python" -m unittest discover -s tests
       - name: Build counter-ihp (must exit 0)
