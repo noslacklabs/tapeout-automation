@@ -41,7 +41,7 @@ die_um = [120.0, 120.0]
 target_density_pct = 50.0
 
 [verification]
-rtl_tests = [{ testbench = "tb/counter_tb.v", expected_passes = 4 }]
+rtl_tests = [{ testbench = "tb/counter_tb.v", expected_passes = 4, instance = "counter_tb.dut" }]
 
 [build]
 root = "builds"

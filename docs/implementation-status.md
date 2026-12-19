@@ -108,7 +108,8 @@ Milestone 3 ("Extract the reusable physical flow") passes its documented S8 acce
 - **Physical flow**: Technology staging, Yosys synthesis to 24 allowlisted cells, core wrapper generation, OpenROAD placement and CTS with gated clock isolation, detailed routing with retries, top-level layout assembly, CDL netlist generation, and 92-point power connectivity check.
 - **Verification**: 138/138 Linux tests; 126 Windows tests pass with 12 explicit skips. The installed wheel passes its harness and full S8/changed-constraint physical builds. S8 polygon geometry, all 361 schematic instances and complete connectivity/library models match M1; malformed DEF is rejected before GDS emission.
 
-Milestone 4 continues with parasitic extraction checks and chip STA, then simulation adapters and reporting.
+Milestone 4 continues: shared STA, parasitic checks and RTL/gate-level simulation with SDF now exist in
+`chipflow.signoff` ([signoff checks](signoff-checks.md)) but have not run on the SCL kit; reporting is open.
 Its [progress report](milestone-4.md) records the finished DRC/LVS/presubmission adapters: 168/168 Linux tests,
 a real S8 build matching the reference figures and 13/13 real-tool defect probes. A full build still exits 2.
 The old flow and PDK remain preserved. The raw extraction FAIL and unresolved manual items from Milestone 1 are

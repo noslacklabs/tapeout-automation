@@ -50,7 +50,7 @@ outputs = [{ port = "count", width = 2, min_ns = 1.0, max_ns = 4.0, load_pf = 0.
 die_um = [100.0, 100.0]
 target_density_pct = 50.0
 [verification]
-rtl_tests = [{ testbench = "tb/tb.v", expected_passes = 2 }]
+rtl_tests = [{ testbench = "tb/tb.v", expected_passes = 2, instance = "tb.dut" }]
 [build]
 root = "builds"
 timeout_seconds = 120.0
@@ -169,8 +169,17 @@ Path("chip.sdf").write_text(f'(DELAYFILE (SDFVERSION "3.0") (TIMESCALE 1ns) (CEL
 '''
 
 FAKE_TOOL = "#!/bin/sh\necho \"{name} 1.0\"\n"
-FAKE_IVERILOG = "#!/bin/sh\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -o ]; then shift; echo sim > \"$1\"; fi; shift; done\n"
-FAKE_VVP = "#!/bin/sh\nd=$(dirname \"$0\"); cat \"$d/sim_output.txt\"\n"
+FAKE_IVERILOG = "#!/bin/sh\nargs=\"$*\"\nwhile [ $# -gt 0 ]; do if [ \"$1\" = -o ]; then shift; echo \"$args\" > \"$1\"; fi; shift; done\n"
+FAKE_VVP = r"""#!/bin/sh
+d=$(dirname "$0")
+cat "$d/sim_output.txt"
+mode=$(cat "$d/mode.txt")
+if grep -q chipflow_helper "$2"; then
+  delay=0
+  if grep -q -- "-T" "$2" && [ "$mode" != "sdf_ignored" ]; then delay=300; fi
+  echo "CHIPFLOW_PROBE changes=5 min_delay_ps=$delay"
+fi
+"""
 
 
 def _exe(path: Path, text: str) -> Path:
@@ -202,6 +211,9 @@ class Fixture:
         pdk = root / "pdk"
         (pdk / "ihp-sg13g2" / "libs.tech" / "librelane").mkdir(parents=True)
         (pdk / "ihp-sg13g2" / "libs.tech" / "librelane" / "config.tcl").write_text("# pdk\n")
+        (pdk / "ihp-sg13g2" / "libs.ref" / "sg13g2_stdcell" / "verilog").mkdir(parents=True)
+        (pdk / "ihp-sg13g2" / "libs.ref" / "sg13g2_stdcell" / "verilog" / "sg13g2_stdcell.v").write_text(
+            "module c; specify\n ifnone (posedge CLK => (Q+:D)) = 0;\n endspecify endmodule\n")
         git = ["git", "-C", str(pdk), "-c", "user.email=t@t", "-c", "user.name=t"]
         subprocess.run([*git, "init", "-q"], check=True)
         subprocess.run([*git, "add", "."], check=True)
@@ -268,9 +280,13 @@ class LibreLaneBuildTests(unittest.TestCase):
         self.assertEqual(found["timing_crosscheck"], "PASS")  # both report the same violation
         self.assertEqual(code, 1)
 
+    def test_sdf_that_changes_nothing_fails_the_probe(self):
+        code, found, _ = self.run_mode("sdf_ignored")
+        self.assertEqual((code, found["sdf_annotation_probe"], found["routed_tests"]), (1, "FAIL", "PASS"))
+
     def test_failing_rtl_test_is_a_design_failure(self):
         code, found, _ = self.run_mode("clean", sim="PASS: a\nFAIL: b\n")
-        self.assertEqual((code, found["rtl_tests"]), (1, "FAIL"))
+        self.assertEqual((code, found["rtl_tests"], found["routed_tests"]), (1, "FAIL", "FAIL"))
 
     def test_wrong_number_of_rtl_passes_fails(self):
         code, found, _ = self.run_mode("clean", sim="PASS: a\n")
@@ -374,6 +390,12 @@ class LibreLaneProjectTests(unittest.TestCase):
 
 
 class TargetMinimumTests(unittest.TestCase):
+    def test_librelane_minimum_is_unique_and_covers_signoff(self):
+        from chipflow.targets.librelane.checks import REQUIRED_CHECKS
+        self.assertEqual(len(set(REQUIRED_CHECKS)), len(REQUIRED_CHECKS))
+        for check in ("timing_coverage", "flow_constraints", "routed_tests", "sdf_annotation_probe", "sdf_max"):
+            self.assertIn(check, REQUIRED_CHECKS)
+
     def test_scl_minimum_is_unchanged_by_default(self):
         result = BuildResult((StageResult("snapshot", StageStatus.SUCCEEDED),))
         self.assertEqual(result.required_checks[:len(MINIMUM_REQUIRED_CHECKS)], MINIMUM_REQUIRED_CHECKS)

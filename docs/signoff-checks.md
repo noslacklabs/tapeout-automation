@@ -36,3 +36,27 @@ Every timing message says which parasitics fed it. OpenSTA runs once per corner 
 - SCL: the `extraction` and `sta` stages are covered by unit tests with a scripted OpenSTA and the real profile,
   but have **not run on the kit yet**. The S8 core-level STA is new evidence, not a reproduction of the
   project-specific full-chip run that found the input hold failures.
+
+## Simulation (19 Dec 2026)
+
+`chipflow.signoff.sim` runs Icarus Verilog for every target; `python -I -m chipflow.signoff.simrun plan.json`
+runs a plan as one stage command. Testbenches print one `PASS` line per check and declare `expected_passes`
+and the DUT `instance` in `chip.toml` (`[verification] rtl_tests` for SCL, `rtl_tests` for LibreLane).
+
+| Check | PASS needs | NOT RUN (exit 2) when |
+|---|---|---|
+| `rtl_tests` | every testbench prints exactly its `expected_passes` PASS lines and no FAIL | Icarus or the testbench missing, compile error, timeout |
+| `routed_tests` | the same testbenches against the routed netlist with the PDK cell models: once with no delays, once per SDF corner (`-Tmin` for min, `-Tmax` for typ and max, `-ginterconnect`) | no routed netlist, cell models or SDF |
+| `sdf_annotation_probe` | no SDF errors or unmatched cells, and the probe sees a nonzero first-output delay in every SDF run where the plain run sees zero | probe line missing |
+
+Limits: Icarus ignores SDF `TIMINGCHECK` entries (counted and reported), so setup and hold stay with STA.
+OpenSTA writes early::late triples with no typical value, so the typ run uses the late value. Edge-sensitive
+`ifnone` paths in IHP cell models are removed in a recorded working copy, because Icarus rejects them.
+On SCL the routed run wraps the core in a stand-in pad shell (pad inversion from the profile), recorded as a
+signoff blocker, and uses the core-level SDFs from the `sta` stage.
+
+- `counter-ihp`, real tools: exit 0 with 24 required checks. Routed runs pass with and without delays; the probe
+  sees 0 ps without SDF and 243 / 363 / 573 ps (min / typ / max).
+- S8: a smoke testbench (`projects/s8/tb/s8_smoke_tb.v`, SPI RAM model, LDI/ADI/XRI/OUT/JMP/HLT) passes 4/4 on
+  the RTL. The SCL stages have **not run on the kit yet**. S8 still exits 2 until its project checks
+  `s8.behavior` and `s8.sck_gate` get a stage, and exits 1 at best while `parasitic_validation` fails.

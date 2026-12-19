@@ -13,7 +13,7 @@ from chipflow import __version__
 from chipflow.runner.execution import atomic_write_json, create_run, run_command, sha256_file
 from chipflow.runner.results import Artifact, BuildResult, CheckResult, CheckStatus, StageResult, StageStatus
 
-from chipflow.signoff import spef, sta
+from chipflow.signoff import sim, spef, sta
 from chipflow.signoff.evidence import Evidence, not_run
 
 from . import checks as llchecks
@@ -92,37 +92,76 @@ def _rtl_tests_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreL
                            (CheckResult("rtl_tests", CheckStatus.NOT_RUN, "project declares no verification.rtl_tests"),))
     stage = run_dir / "stages" / "rtl_tests"
     stage.mkdir(parents=True)
-    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
-    passes = fails = expected = 0
-    logs: list[Path] = []
+    ev = Evidence(run_dir, inputs)
+    sources = [mapping[s] for s in project.sources]
+    checks = []
     for i, test in enumerate(project.rtl_tests):
-        expected += test.expected_passes
-        binary = stage / f"test{i}.vvp"
-        compile_ = run_command([str(toolchain.simulators["iverilog"]), "-g2012", "-o", str(binary),
-                                *(str(mapping[s]) for s in project.sources), str(mapping[test.testbench])],
-                               stage, 300, env, log_prefix=f"compile{i}")
-        if not compile_.succeeded:
-            return StageResult("rtl_tests", StageStatus.FAILED, (CheckResult("rtl_tests", CheckStatus.NOT_RUN, f"testbench {i} did not compile"),),
-                               error=f"iverilog exit {compile_.returncode}", failure_kind="infrastructure")
-        sim = run_command([str(toolchain.simulators["vvp"]), "-n", str(binary)], stage, 600, env, log_prefix=f"sim{i}")
-        log = Path(sim.stdout_log)
-        logs.append(log)
-        text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
-        if not sim.succeeded:
-            return StageResult("rtl_tests", StageStatus.FAILED, (CheckResult("rtl_tests", CheckStatus.NOT_RUN, f"testbench {i} simulation exit {sim.returncode}"),),
-                               error=f"vvp exit {sim.returncode}", failure_kind="infrastructure")
-        test_passes = len(re.findall(r"^PASS:", text, re.M))
-        passes += test_passes
-        fails += len(re.findall(r"^FAIL:", text, re.M))
-        if test_passes == 0 and fails == 0:
-            return StageResult("rtl_tests", StageStatus.FAILED, (CheckResult("rtl_tests", CheckStatus.NOT_RUN, f"testbench {i} printed no PASS/FAIL lines"),),
-                               error="empty test output", failure_kind="infrastructure")
-    evidence = tuple(_art(run_dir, log) for log in logs)
-    ok = fails == 0 and passes == expected
-    check = CheckResult("rtl_tests", CheckStatus.PASS if ok else CheckStatus.FAIL,
-                        f"{passes} PASS, {fails} FAIL, {expected} expected passes", evidence, dict(inputs))
-    return StageResult("rtl_tests", StageStatus.SUCCEEDED if ok else StageStatus.FAILED, (check,), evidence,
-                       failure_kind=None if ok else "design")
+        case = sim.run_case(stage, f"test{i}", toolchain.simulators["iverilog"], toolchain.simulators["vvp"],
+                            [*sources, mapping[test.testbench]], [])
+        checks.append(sim.assess_tests(ev, "rtl_tests", [case], test.expected_passes))
+    check = _merge("rtl_tests", checks, ev)
+    return _stage_for("rtl_tests", (check,), tuple(a for a in check.evidence))
+
+
+def _merge(check_id: str, checks: list[CheckResult], ev: Evidence) -> CheckResult:
+    """Several testbenches give one check: NOT RUN beats FAIL beats PASS."""
+    for status in (CheckStatus.NOT_RUN, CheckStatus.FAIL):
+        hit = [c for c in checks if c.status == status]
+        if hit:
+            if status == CheckStatus.NOT_RUN:
+                return CheckResult(check_id, status, "; ".join(c.message for c in hit))
+            return CheckResult(check_id, status, "; ".join(c.message for c in hit),
+                               tuple(a for c in checks for a in c.evidence), dict(ev.inputs))
+    return CheckResult(check_id, CheckStatus.PASS, "; ".join(c.message for c in checks),
+                       tuple(a for c in checks for a in c.evidence), dict(ev.inputs))
+
+
+def _stage_for(stage_id: str, checks: tuple[CheckResult, ...], evidence: tuple = ()) -> StageResult:
+    if any(c.status not in (CheckStatus.PASS, CheckStatus.FAIL) for c in checks):
+        return StageResult(stage_id, StageStatus.FAILED, checks, evidence,
+                           error="; ".join(c.message for c in checks if c.status not in (CheckStatus.PASS, CheckStatus.FAIL)),
+                           failure_kind="infrastructure")
+    failed = any(c.status == CheckStatus.FAIL for c in checks)
+    return StageResult(stage_id, StageStatus.FAILED if failed else StageStatus.SUCCEEDED, checks, evidence,
+                       failure_kind="design" if failed else None)
+
+
+def _routed_tests_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneToolchain, signoff: StageResult,
+                        flow_dir: Path, mapping: dict[Path, Path], inputs: dict[str, str]) -> StageResult:
+    """The project's testbenches on the routed netlist: once without delays, once per SDF corner."""
+    ids = ("routed_tests", "sdf_annotation_probe")
+    if signoff.status == StageStatus.BLOCKED or signoff.failure_kind == "infrastructure":
+        return StageResult("routed_tests", StageStatus.BLOCKED, tuple(not_run(i, "signoff did not finish") for i in ids),
+                           failed_ancestors=("signoff",))
+    if not project.rtl_tests or not all(t.instance for t in project.rtl_tests):
+        why = "every verification.rtl_tests entry needs an instance path for routed runs"
+        return StageResult("routed_tests", StageStatus.FAILED, tuple(not_run(i, why) for i in ids), error=why,
+                           failure_kind="infrastructure")
+    stage = run_dir / "stages" / "routed_tests"
+    stage.mkdir(parents=True)
+    ev = Evidence(run_dir, inputs)
+    models = toolchain.pdk_root / project.pdk / "libs.ref" / project.scl / "verilog" / f"{project.scl}.v"
+    netlist = flow_dir / "final" / "nl" / f"{project.top}.nl.v"
+    sdfs = [sim.SdfRun(kind, run_dir / "stages" / "signoff" / name / "chip.sdf") for name, kind in STA_CORNERS.get(project.pdk, ())]
+    if not models.is_file() or not netlist.is_file() or not sdfs or not all(s.path.is_file() for s in sdfs):
+        why = "cell models, routed netlist or per-corner SDF missing"
+        return StageResult("routed_tests", StageStatus.FAILED, tuple(not_run(i, why) for i in ids), error=why,
+                           failure_kind="infrastructure")
+    record = sim.icarus_cell_models(models, stage / "cells.v")
+    atomic_write_json(stage / "cell-models.json", record)
+    outputs = tuple(row.port for row in project.outputs)
+    iverilog, vvp = toolchain.simulators["iverilog"], toolchain.simulators["vvp"]
+    test_checks, probe_checks = [], []
+    for i, test in enumerate(project.rtl_tests):
+        files = [stage / "cells.v", netlist, mapping[test.testbench]]
+        plain = sim.run_case(stage, f"test{i}-nodelay", iverilog, vvp, files, [test.top],
+                             sim.helper_module(test.instance, None, project.clock.port, outputs))
+        timed = [sim.run_case(stage, f"test{i}-sdf-{s.kind}", iverilog, vvp, files, [test.top],
+                              sim.helper_module(test.instance, s, project.clock.port, outputs), sdf_kind=s.kind) for s in sdfs]
+        test_checks.append(sim.assess_tests(ev, "routed_tests", [plain, *timed], test.expected_passes))
+        probe_checks.append(sim.assess_probe(ev, plain, timed))
+    checks = (_merge("routed_tests", test_checks, ev), _merge("sdf_annotation_probe", probe_checks, ev))
+    return _stage_for("routed_tests", checks, (_art(run_dir, stage / "cell-models.json"),))
 
 
 def _flow_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneToolchain, inputs: dict[str, str]) -> tuple[StageResult, Path]:
@@ -260,10 +299,12 @@ def build(project_path: Path, toolchain_path: Path, argv: list[str], preflight_o
             if tool_stage.status == StageStatus.SUCCEEDED:
                 flow, flow_dir = _flow_stage(run.path, project, toolchain, inputs)
                 signoff = _signoff_stage(run.path, project, toolchain, flow, flow_dir, inputs)
-                stages += [flow, signoff, _artifact_stage(run.path, project, flow, flow_dir)]
+                routed = _routed_tests_stage(run.path, project, toolchain, signoff, flow_dir, mapping, inputs)
+                stages += [flow, signoff, routed, _artifact_stage(run.path, project, flow, flow_dir)]
             else:
                 stages += [StageResult("librelane", StageStatus.BLOCKED, failed_ancestors=("toolchain",)),
                            StageResult("signoff", StageStatus.BLOCKED, failed_ancestors=("toolchain",)),
+                           StageResult("routed_tests", StageStatus.BLOCKED, failed_ancestors=("toolchain",)),
                            StageResult("artifacts", StageStatus.BLOCKED, failed_ancestors=("toolchain",))]
             blockers = list(llchecks.SIGNOFF_BLOCKERS) + list(project.manual_items)
             if not project.qualified_pdk:

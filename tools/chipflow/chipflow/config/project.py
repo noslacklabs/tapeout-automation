@@ -11,6 +11,7 @@ from typing import Any
 
 from chipflow import PROFILE_VERSION, SCHEMA_VERSION
 from chipflow.runner.results import MINIMUM_REQUIRED_CHECKS, RELEASE_REQUIRED_CHECKS
+from chipflow.signoff.sim import Testbench
 
 
 class ConfigError(ValueError):
@@ -148,6 +149,7 @@ class Verification:
     optional_checks: tuple[str, ...]
     manual_items: tuple[str, ...]
     data: tuple[Path, ...]
+    rtl_tests: tuple[Testbench, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -338,7 +340,7 @@ def load_project(path: str | Path) -> ProjectConfig:
         raise ConfigError("build.root must be a dedicated subdirectory of the project")
     resources = Resources(_integer(build["seed"], "build.seed", 0, 2**32 - 1), _integer(build["threads"], "build.threads", 1, 1024), _number(build["timeout_seconds"], "build.timeout_seconds", positive=True))
 
-    verification_raw = _table(raw["verification"], "verification", {"required_checks", "optional_checks", "manual_items", "data"})
+    verification_raw = _table(raw["verification"], "verification", {"required_checks", "optional_checks", "manual_items", "data", "rtl_tests"})
     required = _strings(verification_raw.get("required_checks", []), "verification.required_checks")
     optional = _strings(verification_raw.get("optional_checks", []), "verification.optional_checks")
     derived_checks = tuple(d.check for d in clock.derived_outputs)
@@ -349,6 +351,18 @@ def load_project(path: str | Path) -> ProjectConfig:
         raise ConfigError("verification.optional_checks cannot include a required/profile-minimum check")
     manual = _strings(verification_raw.get("manual_items", []), "verification.manual_items")
     data = tuple(_path(v, "verification.data", root) for v in _strings(verification_raw.get("data", []), "verification.data"))
+    rtl_tests = []
+    raw_tests = verification_raw.get("rtl_tests", [])
+    if not isinstance(raw_tests, list):
+        raise ConfigError("verification.rtl_tests must be an array of tables")
+    for i, row in enumerate(raw_tests):
+        key = f"verification.rtl_tests[{i}]"
+        t = _table(row, key, {"testbench", "expected_passes", "instance"}, {"testbench", "expected_passes"})
+        expected = t["expected_passes"]
+        if type(expected) is not int or not 1 <= expected <= 10**6:
+            raise ConfigError(f"{key}.expected_passes must be an integer from 1 to 1000000")
+        instance = _string(t["instance"], f"{key}.instance", re.compile(r"[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)+\Z")) if "instance" in t else None
+        rtl_tests.append(Testbench(_path(t["testbench"], f"{key}.testbench", root), expected, instance))
 
     physical_defaults = {
         "route_attempts": 6,
@@ -401,7 +415,7 @@ def load_project(path: str | Path) -> ProjectConfig:
         raise ConfigError("hooks.cts_clock_gate_isolation must be a boolean")
     hooks = ProjectHooks(cts_clock_gate_isolation=cts_hook)
 
-    dependency_list = [path, *sources, *extras, pads, *data]
+    dependency_list = [path, *sources, *extras, pads, *data, *(t.path for t in rtl_tests)]
     for include in includes:
         for candidate in sorted(include.rglob("*")):
             if candidate.is_symlink() and not candidate.resolve().is_relative_to(root):
@@ -416,4 +430,4 @@ def load_project(path: str | Path) -> ProjectConfig:
         if build_root.is_relative_to(include) or include.is_relative_to(build_root):
             raise ConfigError("build.root overlaps an include directory")
 
-    return ProjectConfig(path, root, SCHEMA_VERSION, name, top, sources, includes, defines, dict(parameters), extras, technology["id"], technology["frame"], PROFILE_VERSION, top_cell, "development", technology["development_identifiers"], clock, reset, IOConstraints(corners, inputs, outputs), pads, build_root, resources, Verification(required, optional, manual, data), dependencies, physical, hooks)
+    return ProjectConfig(path, root, SCHEMA_VERSION, name, top, sources, includes, defines, dict(parameters), extras, technology["id"], technology["frame"], PROFILE_VERSION, top_cell, "development", technology["development_identifiers"], clock, reset, IOConstraints(corners, inputs, outputs), pads, build_root, resources, Verification(required, optional, manual, data, tuple(rtl_tests)), dependencies, physical, hooks)

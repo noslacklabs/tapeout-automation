@@ -76,6 +76,7 @@ timeout_seconds = 120
 
 [verification]
 required_checks = ["s8.behavior"]
+rtl_tests = [{ testbench = "tb/s8_smoke_tb.v", expected_passes = 4, instance = "s8_tb.dut" }]
 manual_items = [
     "Clock period 100 ns, input transition 2.5 ns, I/O delays 0 ns, and output load 30 pF reflect unreviewed legacy flow assumptions from flow/run_sta.sh:26-27 and reference/s8/dependencies.json."
 ]

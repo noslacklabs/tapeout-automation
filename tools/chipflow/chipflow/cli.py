@@ -28,6 +28,7 @@ from .targets.scl_c1d.stages.lvs import lvs_stage
 from .targets.scl_c1d.stages.pnr import pnr_stage
 from .targets.scl_c1d.stages.presubmit import presubmit_stage
 from .targets.scl_c1d.stages.signoff import extraction_stage, sta_stage
+from .targets.scl_c1d.stages.simulation import STAND_IN_LIMITATION, routed_tests_stage, rtl_tests_stage
 from .targets.scl_c1d.stages.synthesis import synthesis_stage
 from .targets.scl_c1d.stages.technology import technology_stage
 from .targets.scl_c1d.profile import load_profile
@@ -423,6 +424,8 @@ def main(argv: list[str] | None = None) -> int:
                     presubmit_stage(project, profile, toolchain, run.path),
                     extraction_stage(project, profile, toolchain, run.path),
                     sta_stage(project, profile, toolchain, run.path),
+                    rtl_tests_stage(project, profile, toolchain, run.path),
+                    routed_tests_stage(project, profile, toolchain, run.path),
                 ]
                 physical_summary = execute_stages(run.path, physical_specs, existing_stages=[elab_stage, config_stage])
                 if physical_summary.cancelled:
@@ -475,7 +478,7 @@ def main(argv: list[str] | None = None) -> int:
             snapshot_stage = StageResult('snapshot', StageStatus.SUCCEEDED, artifacts=(manifest, run_manifest_art))
             all_stages = [snapshot_stage, *stages]
             result = BuildResult(tuple(all_stages), required_checks=all_req,
-                                 signoff_blockers=project.verification.manual_items + ('Physical flow and release qualification pending',))
+                                 signoff_blockers=project.verification.manual_items + (STAND_IN_LIMITATION, 'Physical flow and release qualification pending',))
             atomic_write_json(run.path / 'result.json', result.to_dict())
             print(f'Build recorded (exit {result.exit_code}): {run.path}')
             _print_summary(stages, val_rows)

@@ -22,8 +22,8 @@ from .project import LibreLaneProject
 REQUIRED_CHECKS = (
     "configuration", "toolchain", "lint", "mapped_netlist", "routing", "layout_xor", "drc", "lvs",
     "antenna", "power_connectivity", "flow_constraints", "parasitic_artifact", "parasitic_units",
-    "parasitic_coverage", "flow_constraints", "timing_setup", "timing_hold", "timing_limits",
-    "sdf_min", "sdf_typ", "sdf_max", "rtl_tests",
+    "parasitic_coverage", "timing_coverage", "timing_setup", "timing_hold", "timing_limits",
+    "sdf_min", "sdf_typ", "sdf_max", "rtl_tests", "routed_tests", "sdf_annotation_probe",
 )
 REQUIRED_ARTIFACTS = (
     "artifacts/chip.gds", "artifacts/chip.def", "artifacts/chip.lef", "artifacts/chip.nl.v",
@@ -31,7 +31,7 @@ REQUIRED_ARTIFACTS = (
 )
 SIGNOFF_BLOCKERS = (
     "parasitic_validation: OpenRCX extraction rules are the PDK's; no independent silicon or field-solver correlation",
-    "routed_tests: gate-level simulation of the routed netlist is not implemented for this target yet",
+    "simulation: Icarus ignores SDF timing checks; setup and hold are covered by static timing only",
     "development mode: no submission bundle, final naming or foundry precheck",
 )
 FLOW_IDS = ("lint", "mapped_netlist", "routing", "layout_xor", "drc", "lvs", "antenna", "power_connectivity",
@@ -236,9 +236,7 @@ def assess(run_dir: Path, flow_dir: Path, project: LibreLaneProject, inputs: dic
     ev = Evidence(run_dir, inputs)
     final = flow_dir / "final"
     metrics_file = final / "metrics.json"
-    ids = ("lint", "mapped_netlist", "routing", "layout_xor", "drc", "lvs", "antenna", "power_connectivity",
-           "parasitic_artifact", "parasitic_units", "parasitic_coverage", "flow_constraints", "timing_setup",
-           "timing_hold", "timing_limits")
+    ids = FLOW_IDS
     try:
         metrics = json.loads(metrics_file.read_text(encoding="utf-8"))
         if not isinstance(metrics, dict) or not metrics:

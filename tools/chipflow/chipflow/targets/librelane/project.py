@@ -125,6 +125,11 @@ class PortTiming:
 class RtlTest:
     testbench: Path
     expected_passes: int
+    instance: str | None = None   # DUT path for routed-netlist runs, e.g. "counter_tb.dut"
+
+    @property
+    def top(self) -> str | None:
+        return self.instance.split(".", 1)[0] if self.instance else None
 
 
 @dataclass(frozen=True)
@@ -342,9 +347,13 @@ def load_project(path: Path | str) -> LibreLaneProject:
     verification = _table(raw.get("verification", {}), "verification", {"rtl_tests", "manual_items"})
     tests = []
     for i, raw_test in enumerate(verification.get("rtl_tests", [])):
-        t = _table(raw_test, f"verification.rtl_tests[{i}]", {"testbench", "expected_passes"}, {"testbench", "expected_passes"})
+        t = _table(raw_test, f"verification.rtl_tests[{i}]", {"testbench", "expected_passes", "instance"}, {"testbench", "expected_passes"})
+        instance = None
+        if "instance" in t:
+            instance = _string(t["instance"], f"verification.rtl_tests[{i}].instance",
+                               re.compile(r"[A-Za-z_][A-Za-z0-9_$]*(\.[A-Za-z_][A-Za-z0-9_$]*)+\Z"))
         tests.append(RtlTest(_file(root, t["testbench"], f"verification.rtl_tests[{i}].testbench"),
-                             _integer(t["expected_passes"], f"verification.rtl_tests[{i}].expected_passes", 1, 10**6)))
+                             _integer(t["expected_passes"], f"verification.rtl_tests[{i}].expected_passes", 1, 10**6), instance))
     manual = tuple(_string(m, f"verification.manual_items[{i}]") for i, m in enumerate(verification.get("manual_items", [])))
 
     build = _table(raw["build"], "build", {"root", "timeout_seconds"}, {"root", "timeout_seconds"})
