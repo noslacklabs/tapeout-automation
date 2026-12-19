@@ -1,5 +1,8 @@
 # Agents: `chipflow agent` and `chipflow mcp`
 
+To design a new chip from a description with any AI agent, start with [AI agents](ai-agents.md). This page
+covers the fix loop and the server's guards.
+
 Two ways to let software run the flow, read the result and try again. Both work on **attempt copies** and never
 edit the original project, and both keep one line between what an agent may change and what it may not:
 
@@ -54,10 +57,14 @@ with `CHIPFLOW_TOOLCHAIN` set in its environment (the Docker image and `env.sh` 
 | `report`, `read_file` | the full report; any evidence file or source under the root |
 | `new_attempt`, `write_file`, `diff` | copy a project, change `chip.toml`, `pads.toml`, `rtl/*` (and `tb/*` only with `--allow-spec-changes`), see the change |
 | `suggest` | what the rule policy would do next, or why it would stop |
+| `spec_questions`, `check_spec`, `create_project`, `finish_project` | the guided flow for a new chip ([AI agents](ai-agents.md)) |
+| `agent_loop` | run the rule-based fix loop on a project |
+
+It also offers the prompt `design_chip`. Setup for each app: [AI agents](ai-agents.md).
 
 Guards the server enforces, whatever the client asks: reads stay under `--root`; writes go only to attempts this
-server made; a write that changes the specification or a testbench is undone and refused; the only command it runs
-is `chipflow build`.
+server made, or to `rtl/` and `tb/` of a draft made by `create_project`; a write that changes the specification or
+a testbench of an attempt is undone and refused; the only command it runs is `chipflow build`.
 
 ## The run log
 

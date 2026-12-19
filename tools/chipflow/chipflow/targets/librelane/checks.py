@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 from chipflow.runner.execution import sha256_file
 from chipflow.runner.results import CheckResult, CheckStatus
 from chipflow.signoff.evidence import Evidence, not_run
+from chipflow.signoff.sta import unannotated_drivers
 
 from .project import LibreLaneProject
 
@@ -36,6 +37,7 @@ SIGNOFF_BLOCKERS = (
 )
 FLOW_IDS = ("lint", "mapped_netlist", "routing", "layout_xor", "drc", "lvs", "antenna", "power_connectivity",
             "flow_constraints")
+
 
 
 def _metric(metrics: dict, key: str) -> float | None:
@@ -181,8 +183,11 @@ def check_flow_constraints(ev: Evidence, flow_dir: Path, final: Path, metrics: d
         files.append(checks)
         body = checks.read_text(encoding="utf-8", errors="replace")
         marker = body.rfind("check_setup -verbose -unconstrained_endpoints")
-        if marker < 0 or "Found 0 unannotated drivers." not in body:
+        unannotated = unannotated_drivers(body)
+        if marker < 0 or unannotated is None:
             return not_run("flow_constraints", f"STA checks report for {corner} is incomplete")
+        if unannotated:
+            return not_run("flow_constraints", f"{corner}: drivers without parasitics: {', '.join(unannotated[:5])}")
         tail = [l for l in body[marker:].splitlines()[1:] if l.strip() and not set(l.strip()) <= {"="}]
         if tail:
             problems.append(f"{corner} check_setup: {tail[0].strip()}")

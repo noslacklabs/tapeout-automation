@@ -1,8 +1,18 @@
 # Changelog
 
-## Unreleased (0.2.0.dev2)
+## Unreleased (0.2.0.dev3)
 
 ### Added
+
+- Guided flow for any AI agent: `chipflow spec questions|check|create` and the MCP tools `spec_questions`,
+  `check_spec`, `create_project`, `agent_loop` and `finish_project`, plus the MCP prompt `design_chip`. A spec file
+  (`chipflow.spec/1`) holds what the person asked for; a draft project gets an RTL skeleton, a testbench with one
+  check per behaviour and an `AGENTS.md`. Pin budgets are checked per target.
+- `--json` on `build`, `init` and `agent`, and `report --format json`, for agents that drive the CLI.
+- `AGENTS.md` and `CLAUDE.md` at the repository root; MCP setup for Claude Code, Codex CLI, Cursor, OpenCode,
+  Gemini CLI and VS Code in `docs/ai-agents.md`.
+- `chipflow agent --model-url URL --model NAME`: a model behind any OpenAI-compatible server decides the fix loop,
+  in the training format; every answer is checked and the rules decide when it cannot be used.
 
 - `chipflow dataset export`: agent run logs to chat-format JSONL for LoRA fine-tuning (TRL and LLaMA-Factory),
   with a manifest. Keeps whole passing paths and every stop, leaves out changes from failed sessions and SCL runs
@@ -22,6 +32,9 @@
 
 ### Fixed
 
+- `timing_coverage` and `flow_constraints` failed or stopped on designs where clock tree synthesis adds a dummy
+  load cell (`clkload<N>`), whose output drives nothing and so has no parasitics. Those cells are now ignored;
+  any other driver without parasitics is still reported, by name. Found by the guided-flow test.
 - `timing_coverage` and `flow_constraints` compared clock periods exactly, so a 9.4 ns clock failed because
   OpenSTA reads it back as 9.400001 ns. Periods now match within a relative 1e-5. Found by the seed runs.
 

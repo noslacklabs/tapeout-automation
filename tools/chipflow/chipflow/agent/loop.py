@@ -51,6 +51,17 @@ def apply_action(chip: Path, action: Action) -> dict:
             edits["floorplan.core_utilization_pct"] = u
         else:
             raise AgentError("chip.toml has no floorplan size to change")
+    for key, value in (action.floorplan or {}).items():
+        if key == "die_um":
+            found = re.search(r"^(die_um\s*=\s*)\[[^\]]*\]", text, re.M)
+            line = f"[{float(value[0])}, {float(value[1])}]"
+        else:
+            found = re.search(rf"^({key}\s*=\s*)[0-9.]+", text, re.M)
+            line = repr(float(value))
+        if not found:
+            raise AgentError(f"chip.toml has no floorplan.{key} to change")
+        text = text[:found.start()] + found.group(1) + line + text[found.end():]
+        edits[f"floorplan.{key}"] = value
     if action.librelane:
         if not re.search(r"^\[librelane\]\s*$", text, re.M):
             text = text.rstrip("\n") + "\n\n[librelane]\n"
@@ -94,9 +105,19 @@ def newest_run(attempt: Path) -> Path | None:
     return runs[-1] if runs else None
 
 
+def _state(spec: dict, number: int, attempt_dir: Path, history: list[dict], summary: dict) -> dict:
+    """The decision state in the training format of ``chipflow dataset export``."""
+    from chipflow.dataset import _implementation_view, _result_view
+    return {"specification": spec, "attempt": number,
+            "implementation": _implementation_view({"implementation": implementation_of(read_toml(attempt_dir / "chip.toml"))}),
+            "earlier_changes": list(history), "result": _result_view(summary)}
+
+
 def run_agent(project: Path, out: Path, max_attempts: int = 5, allow_floorplan: bool = False,
               toolchain: Path | None = None, log_path: Path | None = None, chipflow: list[str] | None = None,
-              timeout: float = 7200.0, echo=print) -> dict:
+              timeout: float = 7200.0, echo=print, model=None) -> dict:
+    """``model``: a :class:`chipflow.agent.model.ModelPolicy`; the rules decide when it is None or its answer
+    cannot be used."""
     session = uuid.uuid4().hex[:8]
     workspace = Workspace(project, out, session)
     log = RunLog(log_path or (workspace.dir / "agent-log.jsonl"), session)
@@ -104,8 +125,14 @@ def run_agent(project: Path, out: Path, max_attempts: int = 5, allow_floorplan: 
     raw = workspace.original_raw
     period = (raw.get("clock") or {}).get("period_ns")
     log.write("session", project=str(workspace.original), target=workspace.target, top=raw.get("project", {}).get("top"),
-              settings={"max_attempts": max_attempts, "allow_floorplan": allow_floorplan, "policy": "rules"},
+              settings={"max_attempts": max_attempts, "allow_floorplan": allow_floorplan,
+                        "policy": "rules" if model is None else "model", **({"model": model.model} if model else {})},
               spec=spec_of(raw), files=file_hashes(workspace.original))
+    from chipflow.dataset import _spec_view
+    spec_view = _spec_view({"spec": spec_of(raw), "target": workspace.target, "top": raw.get("project", {}).get("top"),
+                            "settings": {"allow_floorplan": allow_floorplan}}, {"files": file_hashes(workspace.original)})
+    history: list[dict] = []
+    actor = "rules"
     tried: set[str] = set()
     action: Action | None = None
     attempt_dir = None
@@ -114,6 +141,8 @@ def run_agent(project: Path, out: Path, max_attempts: int = 5, allow_floorplan: 
     for number in range(1, max_attempts + 1):
         attempt_dir = workspace.new_attempt(base=attempt_dir)
         edits = apply_action(attempt_dir / "chip.toml", action) if action else {}
+        if history and edits:
+            history[-1]["edits"] = edits
         problems = workspace.check(attempt_dir)
         if problems:  # the policy itself must never touch the specification
             raise AgentError(f"internal: attempt {number} {problems}")
@@ -122,21 +151,34 @@ def run_agent(project: Path, out: Path, max_attempts: int = 5, allow_floorplan: 
         run = newest_run(attempt_dir)
         summary = summarize(run) if run else {"exit_code": code, "verdict": "INCOMPLETE", "failed": [],
                                               "timing": [], "design": {}, "flow_errors": [], "stage_errors": {"build": tail}}
-        log.write("attempt", attempt=number, dir=str(attempt_dir), actor="rules",
+        log.write("attempt", attempt=number, dir=str(attempt_dir), actor=actor,
                   change=({"rule": action.rule, "rationale": action.rationale, "edits": edits} if action else None),
                   diff=workspace.diff(attempt_dir), files=file_hashes(attempt_dir),
                   implementation=implementation_of(read_toml(attempt_dir / "chip.toml")), result=summary)
         echo(f"  exit {summary['exit_code']}: {_brief(summary)}")
         if best is None or summary["exit_code"] < best[1]["exit_code"]:
             best = (attempt_dir, summary)
-        decision = decide(summary, workspace.target, period, tried, allow_floorplan)
-        log.write("decision", attempt=number, **({"action": asdict(decision)} if isinstance(decision, Action)
-                                                 else {"stop": asdict(decision)}))
+        if history and edits:
+            history[-1]["then_exit_code"] = summary["exit_code"]
+        decision, actor = None, "rules"
+        if model is not None:
+            from .model import ModelError, to_decision
+            try:
+                answer, _ = model.ask(_state(spec_view, number, attempt_dir, history, summary))
+                decision, actor = to_decision(answer, summary, tried, allow_floorplan), "model"
+            except ModelError as error:
+                log.write("model_fallback", attempt=number, reason=str(error))
+                echo(f"  model answer not used ({error}); the rules decide")
+        if decision is None:
+            decision = decide(summary, workspace.target, period, tried, allow_floorplan)
+        log.write("decision", attempt=number, actor=actor, **({"action": asdict(decision)} if isinstance(decision, Action)
+                                                              else {"stop": asdict(decision)}))
         if isinstance(decision, Stop):
             outcome = decision
             break
         tried.add(decision.rule)
         action = decision
+        history.append({"action": decision.rule, "edits": {}, "then_exit_code": None})
         echo(f"  next: {decision.rationale}")
     else:
         outcome = Stop("out_of_rules", f"stopped after {max_attempts} attempts")

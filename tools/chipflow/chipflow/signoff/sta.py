@@ -36,6 +36,29 @@ class StaCorner:
 
 
 
+# OpenROAD's clock tree synthesis adds dummy load cells (clkload<N>) to balance the tree; their outputs
+# drive nothing, so they have no parasitic net and are listed as unannotated. They carry no timing path.
+_DUMMY_LOAD = re.compile(r"clkload\d+/\w+\Z")
+
+
+def unannotated_drivers(body: str) -> list[str] | None:
+    """Drivers OpenSTA found without (full) parasitics, apart from CTS dummy loads; None if the report is incomplete."""
+    names = []
+    for label in ("unannotated", "partially unannotated"):
+        found = re.search(rf"^Found (\d+) {label} drivers\.\s*$", body, re.M)
+        if not found:
+            return None
+        listed = []
+        for line in body[found.end():].splitlines()[1:]:
+            if not line.startswith(" ") or not line.strip():
+                break
+            listed.append(line.strip())
+        if len(listed) != int(found.group(1)):
+            return None
+        names += [n for n in listed if label != "unannotated" or not _DUMMY_LOAD.match(n)]
+    return names
+
+
 def _same_clock(reported, port: str, period_ns: float) -> bool:
     """OpenSTA keeps periods in single precision (9.4 ns reads back as 9.400001) and may report seconds."""
     if len(reported) != 1 or reported[0][0] != port:
@@ -184,11 +207,11 @@ def assess_sta(ev: Evidence, runs: list[tuple[StaCorner, CommandResult, Path]], 
             coverage.append(f"{corner.name} check_setup: {lines[0]}")
         if corner.spef:
             annotation = (runs_folder(runs, corner) / "annotation.rpt").read_text(encoding="utf-8", errors="replace")
-            if "Found 0 unannotated drivers." not in annotation or "Found 0 partially unannotated drivers." not in annotation:
-                found = re.findall(r"Found \d+ .*drivers\.", annotation)
-                if not found:
-                    return [not_run(i, f"{corner.name}: annotation report incomplete") for i in TIMING_IDS] + sdf_checks
-                coverage.append(f"{corner.name}: {'; '.join(found)}")
+            missing = unannotated_drivers(annotation)
+            if missing is None:
+                return [not_run(i, f"{corner.name}: annotation report incomplete") for i in TIMING_IDS] + sdf_checks
+            if missing:
+                coverage.append(f"{corner.name}: drivers without parasitics: {', '.join(missing[:5])}")
     coverage = list(dict.fromkeys(coverage))
     label = f"; parasitics: {parasitics_label}"
     out = [ev.result("timing_coverage", not coverage, "; ".join(coverage[:6]) or

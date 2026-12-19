@@ -292,9 +292,13 @@ def _init_command(args) -> int:
     except ScaffoldError as error:
         print(f'chipflow: {error}', file=sys.stderr)
         return 2
+    chip = Path(args.directory) / 'chip.toml'
+    if args.json:
+        print(json.dumps({'project': str(Path(args.directory).absolute()), 'written': [str(p) for p in written],
+                          'next': f'chipflow build {chip}'}, indent=2))
+        return 0
     for path in written:
         print(f'wrote {path}')
-    chip = Path(args.directory) / 'chip.toml'
     print(f'Next: review the placeholders in {chip}, then run chipflow build {chip}')
     return 0
 
@@ -322,16 +326,88 @@ def _agent_command(args) -> int:
     from .agent.loop import AgentError, run_agent
     from .agent.workspace import WorkspaceError
     project = args.project.parent if args.project.name == 'chip.toml' else args.project
+    echo = (lambda *a: print(*a, file=sys.stderr)) if args.json else print
     try:
-        result = run_agent(project, args.out, args.max_attempts, args.allow_floorplan, args.toolchain, args.log)
+        model = None
+        if args.model_url:
+            from .agent.model import ModelPolicy
+            if not args.model:
+                raise ValueError('--model-url needs --model')
+            model = ModelPolicy(args.model_url, args.model, args.model_timeout)
+        result = run_agent(project, args.out, args.max_attempts, args.allow_floorplan, args.toolchain, args.log,
+                           echo=echo, model=model)
     except (AgentError, WorkspaceError, ValueError) as error:
         print(f'chipflow: {error}', file=sys.stderr)
         return 2
+    code = 0 if result['outcome'] == 'done' else 1 if result['best_exit_code'] == 1 else 2
+    if args.json:
+        print(json.dumps({**result, 'exit_code': code}, indent=2))
+        return code
     print(f"\n{result['outcome']}: {result['reason']}")
     print(f"best attempt: {result['best_attempt']} (exit {result['best_exit_code']}); log: {result['log']}")
     if result['diff'] and result['outcome'] == 'done':
         print('changes against the original project:\n' + result['diff'])
-    return 0 if result['outcome'] == 'done' else 1 if result['best_exit_code'] == 1 else 2
+    return code
+
+
+def _spec_command(args) -> int:
+    from . import guide
+    try:
+        if args.spec_command == 'questions':
+            value = guide.questions(args.target)
+        elif args.spec_command == 'check':
+            value = guide.check_spec(args.spec)
+        else:
+            if args.replace and args.directory.exists() and not guide.is_draft(args.directory):
+                raise guide.SpecError('--replace works only on a draft project')
+            value = guide.create_project(args.spec, args.directory, force=args.replace, pdk=args.pdk)
+    except (guide.SpecError, OSError) as error:
+        print(f'chipflow: {error}', file=sys.stderr)
+        return 2
+    if args.json:
+        print(json.dumps(value, indent=2))
+    elif args.spec_command == 'questions':
+        print('Ask the person, in order:')
+        for q in value['questions']:
+            print(f"- {q['ask']}" + (f" (default: {q['default']})" if q.get('default') else ''))
+        print('\nTarget limits:')
+        for target, limit in value['limits'].items():
+            print(f"- {target}: pins {limit['pins']}; clock period {limit['clock_period_ns'][0]:g} to {limit['clock_period_ns'][1]:g} ns")
+        print('\nExample spec.toml:\n' + value['example'])
+    elif args.spec_command == 'check':
+        for line in value['problems']:
+            print(f'problem: {line}')
+        for line in value['warnings']:
+            print(f'warning: {line}')
+        print('spec OK' if value['ok'] else 'fix the problems above')
+    else:
+        for rel in value['written']:
+            print(f"wrote {Path(value['project']) / rel}")
+        print('Next: ' + '; '.join(value['next']))
+    return 0 if args.spec_command != 'check' or value['ok'] else 1
+
+
+def _build_json(args, argv: list[str]) -> int:
+    """Run the build with its progress on stderr, then print a JSON summary of the new run on stdout."""
+    from .agent.loop import newest_run
+    from .agent.summary import summarize
+    project = args.project.parent if args.project.name == 'chip.toml' else args.project
+    before = {p.name for p in (project / 'builds').glob('run-*')} if (project / 'builds').is_dir() else set()
+    sys.stdout.flush()
+    saved = os.dup(1)
+    os.dup2(2, 1)
+    try:
+        code = main([a for a in argv if a != '--json'])
+    finally:
+        sys.stdout.flush()
+        os.dup2(saved, 1)
+        os.close(saved)
+    run = newest_run(project)
+    if run is None or run.name in before:
+        print(json.dumps({'exit_code': code, 'run': None, 'verdict': 'NOT RUN'}, indent=2))
+    else:
+        print(json.dumps({**summarize(run), 'exit_code': code}, indent=2, default=str))
+    return code
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -352,6 +428,7 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument('project', type=Path)
     build.add_argument('--toolchain', type=Path, default=_default_toolchain())
     build.add_argument('--preflight-only', action='store_true', help='stop after preflight validation')
+    build.add_argument('--json', action='store_true', help='print only a JSON summary of the run on stdout (progress goes to stderr)')
     pdk_parser = commands.add_parser('pdk', help='install or list pinned open PDKs')
     pdk_commands = pdk_parser.add_subparsers(dest='pdk_command', required=True)
     pdk_install = pdk_commands.add_parser('install', help='fetch the pinned commit of an open PDK')
@@ -382,9 +459,10 @@ def main(argv: list[str] | None = None) -> int:
     init_parser.add_argument('--pdk', default='ihp-sg13g2', help='open PDK for the librelane target')
     init_parser.add_argument('--yosys', help='Yosys executable for reading ports (default: PATH, then CHIPFLOW_TOOLCHAIN)')
     init_parser.add_argument('--force', action='store_true', help='write into a directory that is not empty')
+    init_parser.add_argument('--json', action='store_true', help='print the files written as JSON')
     report_parser = commands.add_parser('report', help='summarize a run for people: terminal, Markdown or one HTML file')
     report_parser.add_argument('path', type=Path, help='run directory, result.json, chip.toml or project directory (newest run)')
-    report_parser.add_argument('--format', choices=['text', 'markdown', 'html'], default='text')
+    report_parser.add_argument('--format', choices=['text', 'markdown', 'html', 'json'], default='text')
     report_parser.add_argument('--out', type=Path, help='write to this file instead of the terminal')
     report_parser.add_argument('--verify', action='store_true', help='recompute artifact and evidence hashes')
     report_parser.add_argument('--exit-code', action='store_true', help="exit with the run's own exit code (for CI)")
@@ -395,6 +473,25 @@ def main(argv: list[str] | None = None) -> int:
     agent_parser.add_argument('--allow-floorplan', action='store_true', help='let the policy grow the die')
     agent_parser.add_argument('--toolchain', type=Path, help='default: CHIPFLOW_TOOLCHAIN')
     agent_parser.add_argument('--log', type=Path, help='run log (JSONL); default: in the session directory')
+    agent_parser.add_argument('--json', action='store_true', help='print the result as JSON (progress goes to stderr)')
+    agent_parser.add_argument('--model-url', help='OpenAI-compatible endpoint of a model to decide instead of the rules, '
+                              'for example http://localhost:11434/v1 (Ollama); the rules decide whenever its answer cannot be used')
+    agent_parser.add_argument('--model', help='model name at --model-url')
+    agent_parser.add_argument('--model-timeout', type=float, default=120.0, help='seconds to wait for each model reply')
+    spec_parser = commands.add_parser('spec', help='guided flow: questions to ask, check a spec.toml, create a draft project from it')
+    spec_commands = spec_parser.add_subparsers(dest='spec_command', required=True)
+    spec_q = spec_commands.add_parser('questions', help='the interview questions, target limits and an example spec')
+    spec_q.add_argument('--target', choices=['librelane', 'scl_c1d'])
+    spec_q.add_argument('--json', action='store_true')
+    spec_check = spec_commands.add_parser('check', help='problems and warnings in a spec.toml')
+    spec_check.add_argument('spec', type=Path)
+    spec_check.add_argument('--json', action='store_true')
+    spec_create = spec_commands.add_parser('create', help='write a draft project (chip.toml, RTL and testbench skeletons) from a spec.toml')
+    spec_create.add_argument('spec', type=Path)
+    spec_create.add_argument('directory', type=Path)
+    spec_create.add_argument('--replace', action='store_true', help='update an existing draft, keeping its RTL and tests')
+    spec_create.add_argument('--pdk', default='ihp-sg13g2')
+    spec_create.add_argument('--json', action='store_true')
     mcp_parser = commands.add_parser('mcp', help='Model Context Protocol server on stdio, for AI clients')
     mcp_parser.add_argument('--root', type=Path, default=Path('.'), help='files are read and written only under here')
     mcp_parser.add_argument('--log', type=Path, help='run log (JSONL) of every tool call')
@@ -434,6 +531,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == 'agent':
         return _agent_command(args)
+    if args.command == 'spec':
+        return _spec_command(args)
+    if args.command == 'build' and args.json:
+        return _build_json(args, effective_argv)
     if args.command == 'mcp':
         from .agent.mcp import Server
         Server(args.root, args.log, args.allow_spec_changes, toolchain=args.toolchain).serve()

@@ -21,6 +21,7 @@ class Action:
     rationale: str
     librelane: dict[str, Any] = field(default_factory=dict)   # [librelane] overrides to set
     floorplan_scale: float | None = None                       # grow die_um by this factor
+    floorplan: dict[str, Any] | None = None                    # absolute die_um / core_utilization_pct (model policy)
 
 
 @dataclass(frozen=True)

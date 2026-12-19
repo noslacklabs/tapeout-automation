@@ -10,6 +10,7 @@
 | Use | `chipflow init`, `chipflow report` ([new projects and reports](new-project.md)) |
 | CI | unit tests on Python 3.11 to 3.14 and Windows, real counter build on every push ([CI](ci.md)) |
 | Agents (0.2.0.dev1, unreleased) | `chipflow agent` rule loop, `chipflow mcp` server, JSONL run log ([agents](agent.md)) |
+| Guided flow for any agent (0.2.0.dev3, unreleased) | `chipflow spec`, MCP design tools and prompt, `--json` output, `AGENTS.md`, `chipflow agent --model-url` ([AI agents](ai-agents.md)) |
 | Fine-tuning data (0.2.0.dev2, unreleased) | `chipflow dataset export` / `score`, 24-example seed set, LoRA recipes not yet run ([fine-tuning data](dataset.md)) |
 | Open | S8's `s8.behavior` and `s8.sck_gate` stages; an SCL run of the new stages and of counter-scl/pwm-scl on the kit |
 

@@ -161,7 +161,7 @@ lines = ["clocks 1", "clock tick 20.000000", *(f"port {p} {d}" for p, d in ports
 Path("summary.txt").write_text("\n".join(lines) + "\n")
 Path("check_setup.rpt").write_text("Warning: There is 1 unconstrained endpoint.\n" if mode == "unconstrained" and slow else "")
 unannotated = 2 if mode == "unannotated" else 0
-Path("annotation.rpt").write_text(f"Found {unannotated} unannotated drivers.\nFound 0 partially unannotated drivers.\n")
+Path("annotation.rpt").write_text(f"Found {unannotated} unannotated drivers.\n" + "".join(f" _{i}_/X\n" for i in range(unannotated)) + "Found 0 partially unannotated drivers.\n")
 Path("limits.rpt").write_text("")
 delay = "0" if mode == "sdf_zero" else "0.12"
 cells = "".join(f'(CELL (CELLTYPE "x") (INSTANCE u{i}) (DELAY (ABSOLUTE (IOPATH A Y ({delay}::{delay}) ({delay}::{delay})))))' for i in range(4))
@@ -407,6 +407,18 @@ class TargetMinimumTests(unittest.TestCase):
     def test_target_minimum_cannot_be_empty(self):
         with self.assertRaises(ValueError):
             BuildResult((StageResult("snapshot", StageStatus.SUCCEEDED),), minimum_checks=())
+
+
+
+class UnannotatedDriverTests(unittest.TestCase):
+    def test_cts_dummy_loads_are_not_missing_parasitics(self):
+        # Found by the guided-flow test: a one-module PWM got a clkload0 cell whose output drives nothing.
+        from chipflow.signoff.sta import unannotated_drivers as _unannotated
+        self.assertEqual(_unannotated("Found 1 unannotated drivers.\n clkload0/Y\nFound 0 partially unannotated drivers.\n"), [])
+        self.assertEqual(_unannotated("Found 0 unannotated drivers.\nFound 1 partially unannotated drivers.\n clkload0/Y\n"), ["clkload0/Y"])
+        self.assertEqual(_unannotated("Found 2 unannotated drivers.\n clkload3/Y\n _12_/X\nFound 0 partially unannotated drivers.\n"), ["_12_/X"])
+        self.assertIsNone(_unannotated("Found 2 unannotated drivers.\n clkload3/Y\n"))
+        self.assertIsNone(_unannotated("no section"))
 
 
 if __name__ == "__main__":

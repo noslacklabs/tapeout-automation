@@ -1,10 +1,12 @@
 """``chipflow mcp``: a Model Context Protocol server over stdio, so an AI client can run the flow.
 
-The client gets tools to list projects, build, read results and evidence, and change an attempt copy of a
-project. Guards, enforced here and not left to the client:
+The client gets tools to design a new chip from a description (interview, spec, draft project), list
+projects, build, read results and evidence, run the rule-based fix loop, and change an attempt copy of a
+project. Any MCP client works: Claude Code, Codex CLI, Cursor, OpenCode, Gemini CLI and others. Guards, enforced here and not left to the client:
 
 * files are read only inside ``--root``;
-* files are written only inside attempt copies this server created, never in the original project;
+* files are written only inside attempt copies this server created, or in ``rtl/`` and ``tb/`` of a draft
+  project made from a spec (``create_project``; see :mod:`chipflow.guide`), never elsewhere in a project;
 * an attempt cannot change the specification (clock, reset, I/O, technology, tests or testbenches) unless the
   server was started with ``--allow-spec-changes``; a build of such an attempt is refused;
 * the only command run is ``chipflow build`` on an attempt or a project.
@@ -24,7 +26,9 @@ import uuid
 from chipflow import __version__
 
 from .log import RunLog
-from .loop import build as run_build, newest_run
+from chipflow import guide
+
+from .loop import build as run_build, newest_run, run_agent
 from .policy import Action, decide
 from .summary import summarize
 from .workspace import Workspace, WorkspaceError, describe_project, read_toml
@@ -61,16 +65,64 @@ TOOLS = [
     {"name": "new_attempt", "description": "Copy a project (or an earlier attempt of it) into a new attempt directory "
      "that write_file may change. Returns the attempt path.",
      "inputSchema": _schema({"project": _PATH, "base": _PATH}, ["project"])},
-    {"name": "write_file", "description": "Replace a file in an attempt: chip.toml, pads.toml, rtl/* or tb/*. Refused "
-     "if it changes the specification or a testbench (unless the server allows specification changes).",
+    {"name": "write_file", "description": "Replace a file in an attempt (chip.toml, pads.toml, rtl/* or tb/*; refused "
+     "if it changes the specification or a testbench, unless the server allows specification changes), or in a "
+     "draft project made by create_project (rtl/* and tb/* only).",
      "inputSchema": _schema({"attempt": _PATH, "path": {"type": "string"}, "content": {"type": "string"}},
                             ["attempt", "path", "content"])},
     {"name": "diff", "description": "Unified diff of an attempt against its original project.",
      "inputSchema": _schema({"attempt": _PATH}, ["attempt"])},
+    {"name": "spec_questions", "description": "Start here to design a new chip from a description: the questions to "
+     "ask the person (function, pins, clock, reset, target, size, behaviours to test), the limits of each target, "
+     "the steps of the guided flow and an example spec.toml.",
+     "inputSchema": _schema({"target": {"type": "string", "enum": ["librelane", "scl_c1d"]}}, [])},
+    {"name": "check_spec", "description": "Check a spec.toml text (format chipflow.spec/1): problems to fix, warnings, "
+     "and the spec with defaults filled in. Pin budgets are checked against the target.",
+     "inputSchema": _schema({"spec": {"type": "string", "description": "spec.toml contents"}}, ["spec"])},
+    {"name": "create_project", "description": "Create a draft project from a checked spec in a new directory under the "
+     "root: chip.toml, an RTL skeleton with the exact ports and a testbench with one check per behaviour. With "
+     "replace=true an existing draft gets the new spec and keeps its RTL and tests.",
+     "inputSchema": _schema({"spec": {"type": "string"}, "directory": _PATH, "replace": {"type": "boolean"}},
+                            ["spec", "directory"])},
+    {"name": "agent_loop", "description": "Run chipflow's rule-based fix loop on a project: build, apply one tuning "
+     "rule (timing, floorplan with allow_floorplan, routing), build again, in attempt copies. Stops with done or a "
+     "handoff such as needs_rtl_change. Can take many minutes.",
+     "inputSchema": _schema({"project": _PATH, "max_attempts": {"type": "integer", "minimum": 1, "maximum": 10},
+                             "allow_floorplan": {"type": "boolean"}}, ["project"])},
+    {"name": "finish_project", "description": "End the draft state of a project made by create_project once its newest "
+     "build passed (exit 0): rtl/ and tb/ are no longer writable in place. Ask the person first.",
+     "inputSchema": _schema({"project": _PATH}, ["project"])},
     {"name": "suggest", "description": "What chipflow's built-in rule policy would change next after the newest run "
      "of a project or attempt, or why it would stop.",
      "inputSchema": _schema({"project": _PATH, "allow_floorplan": {"type": "boolean"}}, ["project"])},
 ]
+
+
+INSTRUCTIONS = ("chipflow builds digital chips from RTL to a checked layout. To design a new chip from a "
+                "description, call spec_questions and follow its steps: interview the person, write and check a "
+                "spec, create_project, write the RTL and tests, build until exit 0. To fix an existing project, "
+                "build it, read the failed checks and change an attempt copy (new_attempt, write_file). Exit 0 "
+                "means every required check passed, 1 a design failure, 2 a check did not run. Never weaken the "
+                "specification; the server refuses such changes.")
+
+PROMPT = {"name": "design_chip", "title": "Design a chip with chipflow",
+          "description": "Guided flow: interview, spec, project, RTL and tests, build until every check passes.",
+          "arguments": [{"name": "idea", "description": "what the chip should do, in a sentence", "required": False},
+                        {"name": "target", "description": "librelane (open IHP PDK) or scl_c1d", "required": False}]}
+
+
+def design_prompt(arguments: dict) -> dict:
+    q = guide.questions(arguments.get("target") or None)
+    idea = (arguments.get("idea") or "").strip()
+    lines = ["You are helping a person design a digital chip with chipflow, through its MCP tools.",
+             f"Their idea: {idea}" if idea else "Start by asking what the chip should do.",
+             "", "Steps:"] + [f"{i}. {s}" for i, s in enumerate(q["steps"], 1)] + \
+            ["", "Questions (skip any the idea already answers; confirm defaults instead of asking):"] + \
+            [f"- {x['ask']}" + (f" (default: {x['default']})" if x.get("default") else "") for x in q["questions"]] + \
+            ["", "Target limits: " + json.dumps(q["limits"]), "", "Example spec.toml:", q["example"],
+             "Never change the clock, pins or behaviours yourself: ask the person, then update spec.toml."]
+    return {"description": PROMPT["description"],
+            "messages": [{"role": "user", "content": {"type": "text", "text": "\n".join(lines)}}]}
 
 
 class Server:
@@ -88,7 +140,9 @@ class Server:
         self.handlers: dict[str, Callable[[dict], Any]] = {
             "list_projects": self.list_projects, "describe_project": self.describe_project, "build": self.build,
             "report": self.report, "read_file": self.read_file, "new_attempt": self.new_attempt,
-            "write_file": self.write_file, "diff": self.diff, "suggest": self.suggest}
+            "write_file": self.write_file, "diff": self.diff, "suggest": self.suggest,
+            "spec_questions": self.spec_questions, "check_spec": self.check_spec, "create_project": self.create_project,
+            "agent_loop": self.agent_loop, "finish_project": self.finish_project}
         self.log.write("session", server="chipflow mcp", version=__version__, root=str(self.root),
                        allow_spec_changes=allow_spec_changes)
 
@@ -179,9 +233,17 @@ class Server:
     def write_file(self, args: dict) -> Any:
         attempt = self.project(args["attempt"])
         owner = self.attempt_owner.get(attempt)
-        if owner is None:
-            raise ToolError("write_file only changes attempts made by new_attempt in this session")
         rel = Path(args["path"])
+        if owner is None and guide.is_draft(attempt):
+            if rel.is_absolute() or ".." in rel.parts or not rel.as_posix().startswith(("rtl/", "tb/")):
+                raise ToolError("in a draft project write_file may change only rtl/ and tb/; change spec.toml and "
+                                "call create_project with replace=true for anything else")
+            target = attempt / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(args["content"], encoding="utf-8")
+            return {"written": rel.as_posix(), "bytes": len(args["content"].encode()), "draft": True}
+        if owner is None:
+            raise ToolError("write_file only changes attempts made by new_attempt in this session, or draft projects")
         if rel.is_absolute() or ".." in rel.parts or not rel.as_posix().startswith(WRITABLE):
             raise ToolError(f"write_file may change only {', '.join(WRITABLE)}")
         target = attempt / rel
@@ -220,6 +282,45 @@ class Server:
                     "floorplan_scale": decision.floorplan_scale}
         return {"stop": decision.outcome, "reason": decision.reason}
 
+    def spec_questions(self, args: dict) -> Any:
+        return guide.questions(args.get("target"))
+
+    def check_spec(self, args: dict) -> Any:
+        return guide.check_spec(args["spec"])
+
+    def create_project(self, args: dict) -> Any:
+        directory = self.path(args["directory"], must_exist=False)
+        if directory.exists() and args.get("replace") and not guide.is_draft(directory):
+            raise ToolError("replace works only on a draft project")
+        result = guide.create_project(args["spec"], directory, force=bool(args.get("replace")))
+        result["project"] = directory.relative_to(self.root).as_posix()
+        return result
+
+    def agent_loop(self, args: dict) -> Any:
+        project = self.project(args["project"])
+        if project in self.attempt_owner:
+            raise ToolError("run agent_loop on a project, not on an attempt")
+        result = run_agent(project, self.root / "agent-runs", int(args.get("max_attempts") or 5),
+                           bool(args.get("allow_floorplan")), self.toolchain, chipflow=self.chipflow,
+                           timeout=self.build_timeout, echo=lambda *_: None)
+        for key in ("best_attempt", "log"):
+            if result.get(key):
+                try:
+                    result[key] = Path(result[key]).resolve().relative_to(self.root).as_posix()
+                except ValueError:
+                    pass
+        return result
+
+    def finish_project(self, args: dict) -> Any:
+        project = self.project(args["project"])
+        if not guide.is_draft(project):
+            raise ToolError("not a draft project")
+        run = newest_run(project)
+        if run is None or summarize(run)["exit_code"] != 0:
+            raise ToolError("the newest build of this draft has not passed (exit 0); build it first")
+        (project / guide.DRAFT).unlink()
+        return {"project": project.relative_to(self.root).as_posix(), "draft": False}
+
     # ------------------------------------------------------------------ protocol
     def call(self, name: str, args: dict) -> dict:
         handler = self.handlers.get(name)
@@ -228,7 +329,7 @@ class Server:
         try:
             value = handler(args or {})
             error = False
-        except (ToolError, WorkspaceError, ValueError, OSError) as exc:
+        except (ToolError, WorkspaceError, ValueError, OSError, guide.SpecError) as exc:
             value, error = str(exc), True
         text = value if isinstance(value, str) else json.dumps(value, indent=2, default=str)
         self.log.write("tool", tool=name, arguments={k: (v if k != "content" else f"<{len(v)} chars>") for k, v in (args or {}).items()},
@@ -246,15 +347,21 @@ class Server:
             if method == "initialize":
                 asked = (message.get("params") or {}).get("protocolVersion")
                 version = asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0]
-                result = {"protocolVersion": version, "capabilities": {"tools": {"listChanged": False}},
+                result = {"protocolVersion": version,
+                          "capabilities": {"tools": {"listChanged": False}, "prompts": {"listChanged": False}},
                           "serverInfo": {"name": "chipflow", "version": __version__},
-                          "instructions": "Build chip projects, read failed checks and evidence, and fix them in "
-                          "attempt copies. Exit 0 means every required check passed. Never weaken the "
-                          "specification; the server refuses such changes."}
+                          "instructions": INSTRUCTIONS}
             elif method == "ping":
                 result = {}
             elif method == "tools/list":
                 result = {"tools": TOOLS}
+            elif method == "prompts/list":
+                result = {"prompts": [PROMPT]}
+            elif method == "prompts/get":
+                params = message.get("params") or {}
+                if params.get("name") != PROMPT["name"]:
+                    return {"jsonrpc": "2.0", "id": ident, "error": {"code": -32602, "message": f"unknown prompt {params.get('name')}"}}
+                result = design_prompt(params.get("arguments") or {})
             elif method == "tools/call":
                 params = message.get("params") or {}
                 result = self.call(params.get("name"), params.get("arguments") or {})

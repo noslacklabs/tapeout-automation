@@ -183,7 +183,7 @@ def examples_from_session(records: list[dict], source: str, include_unverified: 
                              {"role": "assistant", "content": json.dumps(answer, sort_keys=True)}],
                 "metadata": {"id": ident, "format": FORMAT, "source": source, "session": session["session"],
                              "target": session["target"], "top": session.get("top"), "attempt": number,
-                             "kind": "stop" if is_stop else "action", "label_source": "rules",
+                             "kind": "stop" if is_stop else "action", "label_source": decision.get("actor", "rules"),
                              "session_outcome": outcome, "verified": verified, "next_progress": progress},
             })
         if not is_stop:

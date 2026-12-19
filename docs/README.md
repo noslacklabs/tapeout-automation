@@ -11,6 +11,7 @@
 | [Shared signoff checks](signoff-checks.md) | parasitics, static timing, SDF and simulation, for every target |
 | [SCL target](scl-target.md) | the SCL C1D 1.2 µm target and the S8 reference chip |
 | [Result contract](result-contract.md) | check states, evidence rules and exit codes |
+| [AI agents](ai-agents.md) | The guided flow (describe, answer questions, build) for any agent: MCP setup for each app, CLI JSON, your own model |
 | [Agents](agent.md) | `chipflow agent` and the `chipflow mcp` server, their guards and the run log |
 | [Fine-tuning data](dataset.md) | `chipflow dataset export` and `score`, the seed set and a LoRA recipe |
 | [Acceptance projects](acceptance.md) | counter and PWM on both targets, and the planted defects |

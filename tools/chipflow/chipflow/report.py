@@ -388,4 +388,12 @@ def render_html(report: Report) -> str:
     return "".join(parts)
 
 
-RENDERERS = {"text": render_text, "markdown": render_markdown, "html": render_html}
+def render_json(report: Report) -> str:
+    """Everything in the report, for agents and scripts."""
+    return json.dumps({"verdict": report.verdict, "exit_code": report.exit_code, "run": str(report.run),
+                       "project": report.project, "problems": report.problems, "checks": report.checks,
+                       "timing": report.timing, "design": report.design, "tools": report.tools,
+                       "artifacts": report.artifacts, "result": report.result}, indent=2, default=str) + "\n"
+
+
+RENDERERS = {"text": render_text, "markdown": render_markdown, "html": render_html, "json": render_json}
