@@ -318,6 +318,22 @@ def _report_command(args) -> int:
     return report.exit_code if args.exit_code else 0
 
 
+def _agent_command(args) -> int:
+    from .agent.loop import AgentError, run_agent
+    from .agent.workspace import WorkspaceError
+    project = args.project.parent if args.project.name == 'chip.toml' else args.project
+    try:
+        result = run_agent(project, args.out, args.max_attempts, args.allow_floorplan, args.toolchain, args.log)
+    except (AgentError, WorkspaceError, ValueError) as error:
+        print(f'chipflow: {error}', file=sys.stderr)
+        return 2
+    print(f"\n{result['outcome']}: {result['reason']}")
+    print(f"best attempt: {result['best_attempt']} (exit {result['best_exit_code']}); log: {result['log']}")
+    if result['diff'] and result['outcome'] == 'done':
+        print('changes against the original project:\n' + result['diff'])
+    return 0 if result['outcome'] == 'done' else 1 if result['best_exit_code'] == 1 else 2
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog='chipflow', description='Private development foundation; physical-flow adapters are not yet qualified.')
     parser.add_argument('--version', action='version', version=__version__)
@@ -372,8 +388,27 @@ def main(argv: list[str] | None = None) -> int:
     report_parser.add_argument('--out', type=Path, help='write to this file instead of the terminal')
     report_parser.add_argument('--verify', action='store_true', help='recompute artifact and evidence hashes')
     report_parser.add_argument('--exit-code', action='store_true', help="exit with the run's own exit code (for CI)")
+    agent_parser = commands.add_parser('agent', help='build, read the result, change one implementation setting and retry (rule policy, no model calls)')
+    agent_parser.add_argument('project', type=Path, help='project directory or chip.toml; never edited')
+    agent_parser.add_argument('--out', type=Path, default=Path('agent-runs'), help='where attempt copies and the log go')
+    agent_parser.add_argument('--max-attempts', type=int, default=5)
+    agent_parser.add_argument('--allow-floorplan', action='store_true', help='let the policy grow the die')
+    agent_parser.add_argument('--toolchain', type=Path, help='default: CHIPFLOW_TOOLCHAIN')
+    agent_parser.add_argument('--log', type=Path, help='run log (JSONL); default: in the session directory')
+    mcp_parser = commands.add_parser('mcp', help='Model Context Protocol server on stdio, for AI clients')
+    mcp_parser.add_argument('--root', type=Path, default=Path('.'), help='files are read and written only under here')
+    mcp_parser.add_argument('--log', type=Path, help='run log (JSONL) of every tool call')
+    mcp_parser.add_argument('--toolchain', type=Path, help='default: CHIPFLOW_TOOLCHAIN')
+    mcp_parser.add_argument('--allow-spec-changes', action='store_true',
+                            help='let attempts change clock, reset, I/O, technology, tests or testbenches')
     args = parser.parse_args(argv)
     effective_argv = list(sys.argv[1:] if argv is None else argv)
+    if args.command == 'agent':
+        return _agent_command(args)
+    if args.command == 'mcp':
+        from .agent.mcp import Server
+        Server(args.root, args.log, args.allow_spec_changes, toolchain=args.toolchain).serve()
+        return 0
     if args.command in ('pdk', 'toolchain'):
         return _install_command(args)
     if args.command == 'init':

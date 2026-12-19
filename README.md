@@ -42,6 +42,8 @@ chipflow report my-chip --format html --out my-chip/report.html
 
 The [quickstart](docs/quickstart.md) walks through this in about ten minutes, including what to edit after `init`.
 
+`chipflow agent` retries a failing build with small implementation changes, and `chipflow mcp` lets an AI client build, read results and edit attempt copies; neither may change the clock, I/O or tests ([agents](docs/agent.md)).
+
 ## What a build checks (LibreLane target)
 
 | Group | Required checks |
@@ -76,7 +78,7 @@ Start with the [docs index](docs/README.md). Most used: [quickstart](docs/quicks
 cd tools/chipflow && python -m unittest discover -s tests
 ```
 
-246 tests run without any EDA tool; tests that need Icarus or Yosys run when `CHIPFLOW_TEST_IVERILOG_BIN` and
+259 tests run without any EDA tool; tests that need Icarus or Yosys run when `CHIPFLOW_TEST_IVERILOG_BIN` and
 `CHIPFLOW_TEST_YOSYS` are set, and tests that need the SCL kit skip themselves. CI runs all of this on every push,
 plus the [acceptance builds](docs/acceptance.md) ([CI](docs/ci.md)).
 

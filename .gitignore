@@ -23,3 +23,5 @@ toolchains/milestone1/fresh-startup-*/run-evidence/
 .env
 .env.*
 !.env.example
+# Agent attempt copies and logs.
+agent-runs/

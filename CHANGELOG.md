@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (0.2.0.dev1)
+
+### Added
+
+- `chipflow agent`: builds, reads the result, applies one rule and builds again in attempt copies; rules for
+  floorplan and power-grid errors (with `--allow-floorplan`), setup, hold, routing and antenna failures, and
+  handoffs (`needs_rtl_change`, `needs_spec_change`, `needs_review`) when tuning cannot help. No model calls.
+- `chipflow mcp`: a Model Context Protocol server over stdio with nine tools (build, report, read, attempts,
+  write, diff, suggest). It reads only under `--root`, writes only to its attempts and refuses any change to the
+  clock, reset, I/O, technology, tests or testbenches unless started with `--allow-spec-changes`.
+- A JSON Lines run log (`chipflow.agent.log/1`) of every attempt, decision and tool call, for review and training data.
+
 ## 0.1.0 (19 December 2026)
 
 The first release. chipflow now runs on an open PDK as well as the SCL kit, checks every build itself
