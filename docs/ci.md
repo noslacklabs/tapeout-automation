@@ -1,0 +1,22 @@
+# Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request.
+
+| Job | What it proves |
+|---|---|
+| Unit tests, Ubuntu, Python 3.11 / 3.12 / 3.13 / 3.14 | The engine, both targets' rules, the installer, `init` and `report`, with scripted tool stand-ins. No EDA tool and no SCL kit is needed |
+| Unit tests, Windows, Python 3.12 | The same where it applies; tests that run POSIX shell stand-ins skip with a reason (the open toolchain is Linux-only) |
+| Build counter-ihp | `scripts/setup-open-toolchain.sh` installs the pinned toolchain from scratch; the unit tests run again with real Yosys and Icarus; `counter-ihp` must exit 0; a copy at a 0.8 ns clock must exit 1. `chipflow report` goes to the job summary, and the HTML report, `result.json` and the layout artifacts are uploaded |
+
+Tests that need the confidential SCL kit skip themselves everywhere; the kit is never fetched, cached or uploaded.
+Third-party actions are pinned by commit SHA and the token is read-only.
+
+Not in CI: the Docker image (7.9 GB; build it with `docker build -f docker/Dockerfile .`), the SCL build
+(needs the kit) and macOS.
+
+## First green run (19 Dec 2026)
+
+Run 50442621580 on commit f5bd8fa: all six jobs passed. The counter job took under 5 minutes: toolchain install
+69 s from an empty runner, unit tests with real tools 30 s (234 run), `counter-ihp` exit 0 in 87 s, the 0.8 ns copy
+exit 1 in 82 s. The first run (57e0ec4) had found two real problems, fixed in f5bd8fa: Windows paths in Tcl and
+Verilog, and git's read-only files on Windows.
