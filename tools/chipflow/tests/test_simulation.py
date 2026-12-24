@@ -101,6 +101,7 @@ class IcarusTests(unittest.TestCase):
     def tool(self, name):
         return types.SimpleNamespace(executable=Path(ICARUS) / name, sha256=__import__("chipflow.runner.execution", fromlist=["x"]).sha256_file(Path(ICARUS) / name))
 
+    @unittest.skipUnless((REPO / "projects/s8/rtl/s8.v").is_file(), "the S8 RTL is private and not in the repository")
     def test_s8_smoke_test_passes_on_the_rtl_through_the_scl_stage(self):
         from chipflow.cli import snapshot_project
         from chipflow.config import load_project

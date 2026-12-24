@@ -27,3 +27,5 @@ toolchains/milestone1/fresh-startup-*/run-evidence/
 agent-runs/
 # Fine-tuning outputs (adapters, predictions).
 training/out/
+# The S8 CPU source is private; keep a local copy here, never commit it.
+projects/s8/rtl/

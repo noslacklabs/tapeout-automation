@@ -66,7 +66,9 @@ class ProjectTests(unittest.TestCase):
 @unittest.skipUnless(HAVE_PROJECTS and YOSYS, "set CHIPFLOW_TEST_YOSYS to elaborate the SCL designs")
 class SclElaborationTests(unittest.TestCase):
     def test_pad_maps_match_the_elaborated_designs(self):
-        for name in (*SCL, "s8"):
+        # The S8 RTL is private and only present on its owner's machine.
+        s8 = ("s8",) if (PROJECTS / "s8/rtl/s8.v").is_file() else ()
+        for name in (*SCL, *s8):
             project = load_scl(PROJECTS / name / "chip.toml")
             with tempfile.TemporaryDirectory() as tmp:
                 out = Path(tmp) / "design.json"

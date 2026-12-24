@@ -164,7 +164,7 @@ flowchart TD
 
 ## Worked example: S8 reference chip
 
-S8 is a bit-serial 8-bit CPU and the reference project in [projects/s8](../projects/s8). It is the only design run through the physical flow so far. Its RTL, pad map, constraints and enabled hooks exercise the shared engine on the SCL C1D profile; they do not define the engine's identity. All images in `docs/images/` are S8 outputs and illustrate this example, rather than qualification of other designs or technologies.
+S8 is a bit-serial 8-bit CPU and the reference project in [projects/s8](../projects/s8). It is the only design run through the physical flow so far. Its RTL, pad map, constraints and enabled hooks exercise the shared engine on the SCL C1D profile; they do not define the engine's identity. The CPU source, `rtl/s8.v`, is private and not in this repository; [counter-scl](../projects/counter-scl) and [pwm-scl](../projects/pwm-scl) are complete. All images in `docs/images/` are S8 outputs and illustrate this example, rather than qualification of other designs or technologies.
 
 ![S8 reference chip assembled die on the SCL C1D frame](images/layout-die.png)
 *Figure 1: S8 reference chip, assembled die on the SCL C1D 1.2 µm 2×2 mm frame (OS0000.gds), with 16 peripheral pad sites and the standard-cell core.*
@@ -192,7 +192,7 @@ Use **Python 3.11 or newer**. Run EDA commands in **WSL Ubuntu 24.04, x86-64**, 
 
 ### Run the reference example
 
-From the repository root, using the Python environment configured for those tools, run S8:
+From the repository root, using the Python environment configured for those tools, run S8. This needs the private S8 source (see [projects/s8](../projects/s8)); without it, use `projects/counter-scl/chip.toml` in the same commands:
 
 ```bash
 python -m pip install ./tools/chipflow

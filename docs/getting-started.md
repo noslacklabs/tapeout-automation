@@ -26,7 +26,8 @@ installation remains a separate gate.
 ## Toolchain and project workflow
 
 The engine exposes three primary CLI commands matching the progressive verification gates.
-The project commands in this diagram run the S8 reference example:
+The project commands in this diagram run the S8 reference example. They need its private source, `projects/s8/rtl/s8.v`,
+which is not in this repository; `projects/counter-scl/chip.toml` works in the same places:
 
 ```mermaid
 flowchart TD
