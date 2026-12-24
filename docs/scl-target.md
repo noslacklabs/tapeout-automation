@@ -188,7 +188,7 @@ S8 is a bit-serial 8-bit CPU and the reference project in [projects/s8](../proje
 
 ## Quick start
 
-Use **Python 3.11 or newer**. Run EDA commands in **WSL Ubuntu 24.04, x86-64**, with the pinned tools and PDK inputs configured in `toolchains/local.wsl.toml`. That file contains machine-specific paths and hashes; use the [toolchain recipe](../toolchains/README.md) and [pinned runtime reconstruction](../toolchains/milestone1/README.md) for environment details. Installing the Python package alone does not install the EDA tools or PDK.
+Use **Python 3.11 or newer**. Run EDA commands in **WSL Ubuntu 24.04, x86-64**, with the pinned tools and PDK inputs configured in `toolchains/local.wsl.toml`. That file contains machine-specific paths and hashes; use the [toolchain recipe](../toolchains/README.md) and [pinned runtime reconstruction](../toolchains/milestone1/README.md) for environment details. Installing the Python package alone does not install the EDA tools or PDK. The presubmission stage also needs the separate `presubmit-check` package, which holds confidential SCL values and is not in this repository.
 
 ### Run the reference example
 

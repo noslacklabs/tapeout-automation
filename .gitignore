@@ -29,3 +29,6 @@ agent-runs/
 training/out/
 # The S8 CPU source is private; keep a local copy here, never commit it.
 projects/s8/rtl/
+# The presubmission checker and the milestone 1 flow report hold confidential SCL values; local copies only.
+tools/presubmit-check/
+reference/milestone1/flow-report.md

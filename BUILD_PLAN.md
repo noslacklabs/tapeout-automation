@@ -19,7 +19,7 @@ The initial release is a development flow. The known raw-extraction failure must
 ## Starting point
 
 - `M:/My Projects/Tapeout Chip/flow/` already implements synthesis, placement/routing, assembly, DRC/LVS, timing, simulation and reports.
-- `tools/presubmit-check/` is already an installable checker. Its 224 tests passed during this assessment, including the real-PDK integration tests.
+- `presubmit-check`, a separate package that holds confidential SCL values and is not in this repository, is already an installable checker. Its 224 tests passed during this assessment, including the real-PDK integration tests.
 - The existing flow has some parameters, but still embeds S8 names, a 2 mm frame, particular pad positions, `clk`/`sck` signals, RAM timing, CPU smoke-test output and local tool paths.
 - The orchestrator currently exposes failures through reports without consistently turning every failed required stage into a failing process result. A reusable runner needs a defined result contract.
 - Important S8 evidence lives outside `flow/`: `tb/` contains delayed simulations, RAM tests and clock tracing, and `formal/` contains equivalence checks. Inventory and migrate those dependencies too.
