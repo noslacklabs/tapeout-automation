@@ -1,4 +1,5 @@
 """Regression checks for snapshot isolation and complete run evidence."""
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json

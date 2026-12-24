@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 from contextlib import redirect_stderr, redirect_stdout
 from concurrent.futures import ThreadPoolExecutor
 import io

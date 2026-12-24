@@ -63,7 +63,7 @@ def questions(target: str | None = None) -> dict:
         budget = scl_pin_budget()
         limits[SCL_C1D]["pins"] = (f"at most {budget['input_bits']} input bits including clock and reset, "
                                    f"and {budget['output_bits']} output bits")
-    except Exception:  # the profile ships with chipflow; this only guards a broken install
+    except Exception:  # the SCL profile is private, so most machines do not have it
         limits[SCL_C1D]["pins"] = "set by the pad frame profile"
     if target is not None and target not in TARGETS:
         raise SpecError(f"unknown target {target!r}; use {LIBRELANE} or {SCL_C1D}")
@@ -236,9 +236,9 @@ def check_spec(source: str | Path | dict) -> dict:
 
     if target == SCL_C1D and not problems:
         try:
-            from chipflow.targets.scl_c1d.profile import load_profile
+            from chipflow.targets.scl_c1d.profile import ProfileError, load_profile
             scl_pad_map(_design(spec), load_profile())
-        except ScaffoldError as error:
+        except (ScaffoldError, ProfileError) as error:
             problems.append(f"pins: {error}")
     return {"ok": not problems, "problems": problems, "warnings": warnings, "spec": spec}
 

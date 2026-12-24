@@ -1,6 +1,7 @@
 """Exercise the mapped-netlist checker on a newly synthesized configured probe."""
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 from copy import deepcopy
 from importlib.resources import files
 import json

@@ -85,7 +85,8 @@ constraint consumption, DEF completeness, CDL aliases, artifact identity and
 dependency-free CLI operation. Passing the existing suite does not cover these
 failure paths.
 
-Reviewed source: `5dc54ddcfbeb095270d2283b8367cdfb18c124ea`, package
+Reviewed source: commit "docs: update README and implementation status to
+reflect public repository status" (8 November 2026), package
 `0.1.0.dev4`, initially clean working tree. At the initial review only documentation changed;
 production implementation fixes were still open. Probe inputs and mutated artifacts
 are confined to fresh directories under `work/m3-verification-20261108/`.

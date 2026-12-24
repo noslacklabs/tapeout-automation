@@ -1,6 +1,7 @@
 """Keep the documentation true to the tool: links resolve, repository paths exist and every command shown runs."""
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 import contextlib
 import io
 from pathlib import Path

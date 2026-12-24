@@ -343,6 +343,12 @@ def init_project(directory: Path, target: str, name: str | None = None, top: str
     name = name or directory.name.lower()
     if not _NAME.fullmatch(name):
         raise ScaffoldError(f"project name {name!r}: use lower-case letters, digits, '-' and '_'")
+    if target == SCL_C1D:  # before anything is written
+        from chipflow.targets.scl_c1d.profile import ProfileError, load_profile
+        try:
+            profile = load_profile()
+        except ProfileError as error:
+            raise ScaffoldError(str(error)) from error
     _check_target_dir(directory, force)
     period = period_ns or (20.0 if target == LIBRELANE else 100.0)
     written: list[Path] = []
@@ -393,8 +399,7 @@ def init_project(directory: Path, target: str, name: str | None = None, top: str
     if target == LIBRELANE:
         write("chip.toml", librelane_toml(design, sources, period, tests, pdk, None if rtl else 120.0))
     else:
-        from chipflow.targets.scl_c1d.profile import load_profile
-        chip, pads = scl_files(design, sources, period, tests, load_profile())
+        chip, pads = scl_files(design, sources, period, tests, profile)
         write("chip.toml", chip)
         write("pads.toml", pads)
     write(".gitignore", "builds/\n")

@@ -17,7 +17,7 @@ Not in CI: the Docker image (7.9 GB; build it with `docker build -f docker/Docke
 
 ## First green run (19 Dec 2026)
 
-Run 50442621580 on commit f5bd8fa: all six jobs passed. The counter job took under 5 minutes: toolchain install
+Run 50442621580 (commit "CI: Windows-safe paths and cleanup, library path for the toolchain tests"): all six jobs passed. The counter job took under 5 minutes: toolchain install
 69 s from an empty runner, unit tests with real tools 30 s (234 run), `counter-ihp` exit 0 in 87 s, the 0.8 ns copy
-exit 1 in 82 s. The first run (57e0ec4) had found two real problems, fixed in f5bd8fa: Windows paths in Tcl and
+exit 1 in 82 s. The run before it had found two real problems, fixed in that commit: Windows paths in Tcl and
 Verilog, and git's read-only files on Windows.

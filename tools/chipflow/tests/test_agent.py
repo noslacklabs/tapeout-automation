@@ -1,6 +1,7 @@
 """Agent support: the specification guard, the rule policy, chip.toml edits, the run log and the MCP server."""
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 import io
 import json
 from pathlib import Path

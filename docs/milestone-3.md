@@ -8,10 +8,7 @@ Milestone 3 delivers the reusable physical flow engine, with SCL C1D 1.2 µm on 
 
 All project-specific names, fixed pad positions, and absolute paths are eliminated from the shared engine. The reference chip S8 builds cleanly through the generic engine without hard-coded design assumptions.
 
-S8 is a bit-serial 8-bit CPU and the only design exercised through the physical flow so far. All images below are S8 outputs on the SCL profile. The architecture diagram describes that supported profile's flow; it does not establish support for other foundries or die sizes. Broader S8/counter/PWM physical acceptance remains Milestone 5 work, and successful physical implementation still leaves the full build at exit 2 with downstream verification `NOT RUN` and `signoff_ready` false.
-
-![S8 Top Level Die Layout](images/layout-die.png)
-*Figure 1: S8 reference chip, assembled die (OS0000.gds) on the SCL C1D 2×2 mm pad frame.*
+S8 is a bit-serial 8-bit CPU and the only design exercised through the physical flow so far. Layout pictures are not published, because they show the kit's cells and pads. The architecture diagram describes that supported profile's flow; it does not establish support for other foundries or die sizes. Broader S8/counter/PWM physical acceptance remains Milestone 5 work, and successful physical implementation still leaves the full build at exit 2 with downstream verification `NOT RUN` and `signoff_ready` false.
 
 ---
 
@@ -87,32 +84,20 @@ flowchart TD
 - Determines pad pin locations (M2 for top/bottom, M1 in channels for left/right) and places pad drivers locked adjacent to corresponding pad terminals.
 - Outputs `floorplan.json` metadata and OpenROAD `floorplan.tcl`.
 
-| Floorplan & Core Rows | Pad Frame & Peripheral Terminals |
-|:---:|:---:|
-| ![S8 floorplan](images/floorplan-light.png) | ![S8 pad frame](images/frame-light.png) |
-| *S8 output: standard-cell placement rows and horizontal channels* | *S8 output: SCL C1D frame boundary with 16 pad slots* |
-
 ### Place and Route (`stages/pnr.py`, `stages/wire_overlap.py`)
 - Executes OpenROAD placement and CTS with density targets, slew/cap margins, and input buffering (`DELBUF`).
 - Implements `cts_clock_gate_isolation` hook to disconnect non-DFF clock pins during CTS and reconnect them afterward, preventing TritonCTS divergence on gated clock trees.
 - Executes detailed routing (`TritonRoute`) with retry loop adjusting global routing layer adjustments (`0.04 * TRY`).
 - Checks routed DEF wires and vias against standard cell layout (`core.gds`), ensuring 0 router DRC violations and 0 unexpected wire-to-cell overlaps.
 
-| Clock Tree Synthesis (CTS) | Routing Congestion & Density |
-|:---:|:---:|
-| ![S8 clock tree](images/clock-tree-light.png) | ![S8 routing density](images/routing-density-light.png) |
-| *S8 output: clock tree with buffer insertion* | *S8 output: track routing density and metal utilization* |
+![S8 routing density](images/routing-density-light.png)
+*S8 output: track routing density and metal utilization.*
 
 ### Assembly, CDL & Power Connectivity (`stages/assembly.py`)
 - Assembles top-level GDS (`<TOP>.gds`, e.g. `OS0000.gds`) by instantiating the 2×2 mm frame, core block, power rings (M1/M2), and pad routing wires.
 - Substitutes active pad cells (`OPAD04`, `IPAD3D`, etc.) into the frame instance array.
 - Generates a hierarchical CDL netlist (`<TOP>.cdl`, e.g. `OS0000.cdl`) linking core gate instances, pad subcircuits, and power pads.
 - Uses KLayout `LayoutToNetlist` to run a 92-point metal-only connectivity probe, confirming all row power rails connect to pad metal without shorts between VDD and VSS.
-
-| Assembled Core Zoom | Physical Layer Breakdown |
-|:---:|:---:|
-| ![S8 core zoom](images/layout-zoom.png) | ![S8 layer breakdown](images/layout-layers.png) |
-| *S8 output: dual-layer routing (M1/M2) connecting standard-cell rows* | *S8 output: Contact, Metal 1, Via 1, Metal 2 layer stack* |
 
 ### CLI Integration (`cli.py`)
 - `chipflow build` runs preflight validation (`toolchain` -> `elaboration` -> `configuration`), then executes physical stages (`technology` -> `synthesis` -> `pnr` -> `assembly`).

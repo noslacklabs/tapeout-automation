@@ -85,6 +85,8 @@ Top-level keys are `schema_version = 1`, `frame` and `profile_version`, plus a `
 
 ## 6. Profile (`chipflow/technologies/scl_c1d/profile-0.1.0.toml`)
 
+> Since December 2026 the profile is private and is not in this repository: see [SCL target](scl-target.md#the-private-profile).
+
 The profile is loaded from package resources, and its SHA-256 is recorded in `run-manifest.json`. It holds names, IDs and positions only, never kit files or rule values.
 
 - **Top-level keys:** `schema_version = 1`, `profile = "scl_c1d"`, `profile_version = "0.1.0"`, `frame = "scl-c1d-2mm"`, `frame_top_cell`, `die_um = 2000.0`, `dbu_um`, `grid_um`, `unused_slot_policies = []` and `qualification_evidence`.

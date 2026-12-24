@@ -3,8 +3,8 @@
 > SCL target. The LibreLane target's limits are in [LibreLane target](librelane-target.md#limits) and
 > [installing](install.md#limits).
 
-The current reference binding is [reference/milestone1/limitations.json](../reference/milestone1/limitations.json).
-The initial historical binding is preserved in `reference/s8/limitations.json`.
+The current reference binding is `reference/milestone1/limitations.json`, and the initial
+historical one is `reference/s8/limitations.json`. Both name kit cells and values, so they are kept outside this repository.
 Its scope binds the process version and historical S8 input hashes. It records
 the raw extraction FAIL, eight checker warnings, seven checker manual items,
 pad/clock model limits, model/simulation workarounds and the unfrozen RTL blocker.

@@ -2,10 +2,14 @@
 
 The initial inventory below is retained as historical capture evidence. Milestone 1
 now also has a freshly reproduced current-source baseline:
-[milestone report](milestone-1.md), [baseline](../reference/milestone1/baseline.json)
+[milestone report](milestone-1.md), `reference/milestone1/baseline.json`
 and [acceptance](../reference/milestone1/acceptance.json). The new immutable
 engineering reference resolves the earlier source-drift gap for development
 comparison; final silicon freeze/review and signoff remain separate.
+
+The records that list kit files, cells or measurements (`baseline.json`, `dependencies.json`, `pdk-files.json`,
+`limitations.json`, `m1-contract-audit.json`, `artifact-manifest.json` and `source-inputs.json`) are kept outside this
+repository. The scripts and the S8 verification runner that read them need local copies.
 
 This is a read-only capture of `M:/My Projects/Tapeout Chip`. Source scripts,
 RTL, prior build directories and the kit are preserved. The existing graph was a
@@ -18,11 +22,11 @@ Its MD5 `1526c6ba36f68e67d6769f75eef4e41d` differs from the historical
 physical source MD5 `ced63f7ea8bcad407a151f427743815f`. A new reference build
 against frozen inputs remains necessary. The inventory does not certify current RTL.
 
-[dependencies.json](../reference/s8/dependencies.json) identifies 89 source files,
+`reference/s8/dependencies.json` identifies 89 source files,
 14 historical evidence files, 44 selected technology assets, environment variables,
 external models and 10 regression groups. [recheck.json](../reference/s8/recheck.json)
 reopens those 147 files and the 23 recorded physical-build artifacts; all recorded
-hashes matched at capture. [pdk-files.json](../reference/s8/pdk-files.json) fingerprints
+hashes matched at capture. `reference/s8/pdk-files.json` fingerprints
 all 254 files in the kit installation, without copying their contents into the package.
 
 ## Dependency boundaries

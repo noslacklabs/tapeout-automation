@@ -1,3 +1,4 @@
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 from pathlib import Path
 import subprocess
 import sys

@@ -1,0 +1,345 @@
+# Stand-in SCL profile for the tests. Every length, position, layer number, capacitance, resistance and deck name
+# here is invented: none of them is an SCL kit value, and a layout made with this file would be wrong. The real
+# profile is private; see docs/scl-target.md.
+schema_version = 1
+profile = "scl_c1d"
+profile_version = "0.1.0"
+frame = "scl-c1d-2mm"
+frame_top_cell = "standin_frame"
+die_um = 2000.0
+dbu_um = 0.001
+grid_um = 0.01
+qualification_evidence = "invented values"
+
+[[unused_slot_policy]]
+id = "shipped-input-pad-open"
+evidence = "invented values"
+allowed_cells = ["AIPAD00", "IPAD00"]
+description = "Keep the frame's shipped input pad with its core side open."
+
+[[signal_slot]]
+slot = 1
+side = "bottom"
+offset_um = 340.0
+shipped_cell = "AIPAD00"
+
+[[signal_slot]]
+slot = 2
+side = "bottom"
+offset_um = 690.0
+shipped_cell = "IPAD00"
+
+[[signal_slot]]
+slot = 3
+side = "bottom"
+offset_um = 1040.0
+shipped_cell = "AIPAD00"
+
+[[signal_slot]]
+slot = 4
+side = "bottom"
+offset_um = 1390.0
+shipped_cell = "IPAD00"
+
+[[signal_slot]]
+slot = 5
+side = "right"
+offset_um = 340.0
+shipped_cell = "AIPAD00"
+
+[[signal_slot]]
+slot = 6
+side = "right"
+offset_um = 1610.0
+shipped_cell = "IPAD00"
+
+[[signal_slot]]
+slot = 7
+side = "top"
+offset_um = 1390.0
+shipped_cell = "AIPAD00"
+
+[[signal_slot]]
+slot = 8
+side = "top"
+offset_um = 1040.0
+shipped_cell = "IPAD00"
+
+[[signal_slot]]
+slot = 9
+side = "top"
+offset_um = 690.0
+shipped_cell = "AIPAD00"
+
+[[signal_slot]]
+slot = 10
+side = "top"
+offset_um = 340.0
+shipped_cell = "IPAD00"
+
+[[signal_slot]]
+slot = 11
+side = "left"
+offset_um = 1610.0
+shipped_cell = "AIPAD00"
+
+[[signal_slot]]
+slot = 12
+side = "left"
+offset_um = 340.0
+shipped_cell = "IPAD00"
+
+[[power_pad]]
+slot = 13
+cell = "PVDD01"
+net = "VDD"
+side = "left"
+offset_um = 860.0
+x_um = 300.0
+y_um = 860.0
+rotation = 270
+mirror = true
+
+[[power_pad]]
+slot = 14
+cell = "PVSS01"
+net = "VSS"
+side = "left"
+offset_um = 1210.0
+x_um = 300.0
+y_um = 1210.0
+rotation = 270
+mirror = true
+
+[[power_pad]]
+slot = 15
+cell = "PVDD01"
+net = "VDD"
+side = "right"
+offset_um = 1210.0
+x_um = 1700.0
+y_um = 1210.0
+rotation = 90
+mirror = false
+
+[[power_pad]]
+slot = 16
+cell = "PVSS01"
+net = "VSS"
+side = "right"
+offset_um = 860.0
+x_um = 1700.0
+y_um = 860.0
+rotation = 90
+mirror = false
+
+[frame_geometry]
+free_lo_um = 300.0
+free_hi_um = 1700.0
+block_lo_um = 360.0
+block_hi_um = 1640.0
+row_count = 12
+row_pitch_um = 100.0
+row_height_um = 50.0
+ring_width_um = 16.0
+ring_gap_um = 3.0
+zone_um = 8.0
+track_x_offset_um = 2.0
+track_y_offset_um = 1.0
+pin_size_um = 2.0
+track_clearance_um = 1.0
+inner_ring_lo_um = 210.0
+inner_ring_hi_um = 1790.0
+outer_ring_hi_um = 45.0
+vdd_probe_um = [230.0, 1300.0]
+vss_probe_um = [20.0, 1300.0]
+
+[technology_geometry]
+site = "CORE"
+site_width_um = 4.0
+site_height_um = 50.0
+metal1_pitch_um = 4.0
+metal2_pitch_um = 4.0
+metal1_width_um = 1.8
+metal2_width_um = 2.0
+via = "VIA12"
+via_metal1 = [-1.0, -1.0, 1.0, 1.0]
+via_cut = [-0.6, -0.6, 0.6, 0.6]
+via_metal2 = [-1.0, -1.0, 1.0, 1.0]
+gds_metal1 = [31, 0]
+gds_metal2 = [33, 0]
+gds_via1 = [32, 0]
+gds_pin_metal1 = [31, 5]
+gds_pin_metal2 = [33, 5]
+gds_window = [40, 0]
+core_gds_offsets_um = { MX201B = 6.0 }
+
+[preparation]
+lef_site_width = "0.02"
+lef_metal1_pitch = "3.0"
+gds_poly = [21, 0]
+gds_contact = [22, 0]
+gds_diffusion = [23, 0]
+poly_shrink_um = 0.2
+diffusion_edge_um = 0.02
+metal1_margin_um = 0.04
+pin_opening_um = 2.0
+minimum_gap_um = 1.0
+pad_terminal_window_um = [-4.0, 0.0, 250.0, 1.0]
+
+[parasitics]
+validated = false
+limitation = "SCL-C1D-RCX-001"
+evidence = "docs/known-limitations.md"
+
+[pnr]
+site_master = "INVR01"
+wire_resistance = "3e-5"
+wire_capacitance = "2.0e-4"
+padding_master = "NND301"
+padding_left_sites = 1
+
+[assembly]
+rail_width_um = 8.0
+rail_overhang_um = 1.0
+filler_cell = "FILLER2"
+ring_via_pitch_um = 4.0
+ring_via_size_um = 1.2
+ring_via_margin_um = 1.4
+pad_jog_vertical_um = 6.0
+pad_jog_horizontal_um = 5.0
+pad_strap_half_width_um = 1.0
+pad_strap_m1_half_width_um = 0.9
+pad_strap_overlap_um = 0.6
+pad_pin_overlap_um = 0.8
+pad_label_offset_um = 2.0
+power_strap_frame_overlap_um = 0.7
+power_strap_ring_overlap_um = 0.9
+
+[[assembly.cell_fill]]
+master = "MX201B"
+width_um = 48.0
+cells = ["FILLER2", "FILLER4"]
+offsets_um = [0.0, 4.0]
+
+[[assembly.power_strap]]
+slot = 14
+y_um = [1140.0, 1160.0]
+
+[[assembly.power_strap]]
+slot = 16
+y_um = [790.0, 810.0]
+
+[[assembly.power_probe]]
+label = "left PVSS01 pad"
+net = "VSS"
+layer = "metal2"
+at_um = [130.0, 1150.0]
+
+[[assembly.power_probe]]
+label = "right PVSS01 pad"
+net = "VSS"
+layer = "metal2"
+at_um = [1870.0, 800.0]
+
+[[assembly.power_probe]]
+label = "left PVDD01 pad"
+net = "VDD"
+layer = "metal2"
+at_um = [130.0, 800.0]
+
+[[assembly.power_probe]]
+label = "right PVDD01 pad"
+net = "VDD"
+layer = "metal2"
+at_um = [1870.0, 1150.0]
+
+[synthesis]
+tie_high_cell = "VDDCON"
+tie_high_pin = "TIEHI"
+tie_low_cell = "VSSCON"
+tie_low_pin = "TIELO"
+buffer_cell = "DELBUF"
+clock_buffer_cell = "CDRI01"
+abc_driving_cell = "INVR01"
+abc_load_pf = 0.1
+
+[physical_verification]
+drc_report_variable = "drc_report"
+drc_hierarchical_line = "deep"
+drc_flat_line = "flat"
+lvs_schematic_variable = "schematic_file"
+lvs_netlist_variable = "netlist_file"
+lvs_report_variable = "lvs_report"
+presubmit_die_mm = 2
+
+[pad_cell.OPAD04]
+direction = "output"
+core_pin = "IN1"
+pad_pin = "PAD"
+drivers = ["INVR04"]
+qualified_slots = [1, 3, 5, 7, 9, 11]
+inverting = true
+limitations = ["SCL-C1D-PAD-001"]
+cdl_pins = ["VSS", "PAD", "IN1", "VDD"]
+power_pins = ["VDD", "VSS"]
+terminal_x_um = [180.0, 184.0]
+core_pin_capacitance_pf = 1.1
+pad_pin_capacitance_pf = 0.0
+max_core_load_pf = 0.0
+max_pad_load_pf = 45.0
+
+[pad_cell.IPAD2D]
+direction = "input"
+core_pin = "OUT1"
+pad_pin = "IN1"
+drivers = []
+qualified_slots = [2, 8, 10, 12]
+limitations = []
+cdl_pins = ["VSS", "IN1", "VDD", "OUT1"]
+power_pins = ["VDD", "VSS"]
+terminal_x_um = [200.0, 203.0]
+core_pin_capacitance_pf = 0.0
+pad_pin_capacitance_pf = 3.0
+max_core_load_pf = 2.5
+max_pad_load_pf = 0.0
+
+[pad_cell.IPAD30]
+direction = "input"
+core_pin = "OUT1"
+pad_pin = "IN1"
+drivers = []
+qualified_slots = [4]
+limitations = ["SCL-C1D-MODEL-001"]
+cdl_pins = ["VSS", "IN1", "VDD", "OUT1"]
+power_pins = ["VDD", "VSS"]
+terminal_x_um = [210.0, 213.0]
+core_pin_capacitance_pf = 0.0
+pad_pin_capacitance_pf = 3.1
+max_core_load_pf = 0.9
+max_pad_load_pf = 0.0
+
+[pad_cell.IPAD3D]
+direction = "input"
+core_pin = "OUT1"
+pad_pin = "IN1"
+drivers = []
+qualified_slots = [6]
+limitations = []
+cdl_pins = ["VSS", "IN1", "VDD", "OUT1"]
+power_pins = ["VDD", "VSS"]
+terminal_x_um = [210.0, 213.0]
+core_pin_capacitance_pf = 0.0
+pad_pin_capacitance_pf = 3.2
+max_core_load_pf = 0.9
+max_pad_load_pf = 0.0
+
+[[excluded_cell]]
+cell = "DROP01"
+workaround = "P01"
+reason = "Stand-in for a cell that synthesis must not use"
+
+[[excluded_cell]]
+cell = "FORCE01"
+workaround = "P02"
+reason = "Stand-in for a cell that the router cannot reach"

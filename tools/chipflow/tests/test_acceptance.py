@@ -8,6 +8,7 @@ builds of the IHP projects run in CI; the SCL builds need the confidential kit.
 """
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 import json
 import os
 from pathlib import Path

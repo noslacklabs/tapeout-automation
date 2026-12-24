@@ -1,6 +1,7 @@
 """PDK installer and toolchain init, with a local git repository standing in for the PDK remote."""
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 import os
 from pathlib import Path
 import shutil

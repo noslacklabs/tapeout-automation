@@ -8,8 +8,7 @@ synchronous, single-clock digital standard-cell designs within the **SCL C1D
 1.2 µm, 2×2 mm frame profile**, rather than reuse across technologies. A project
 supplies RTL, configuration, constraints, pad mapping and tests without editing
 the shared engine. S8, a bit-serial 8-bit CPU, is the reference project and the
-only design exercised through the physical flow so far; all images in
-`docs/images/` are S8 outputs. Broader S8/counter/PWM physical acceptance remains
+only design exercised through the physical flow so far. Broader S8/counter/PWM physical acceptance remains
 Milestone 5 work.
 
 | Capability | Current evidence |

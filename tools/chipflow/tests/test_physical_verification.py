@@ -5,6 +5,7 @@ with a planned code, so every defect below is exercised without the PDK.
 """
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 import dataclasses
 import hashlib
 import json

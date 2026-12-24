@@ -42,9 +42,6 @@ flowchart TD
     BUILD -->|Executes synthesis, OpenROAD PnR, top assembly & power probe| ARTIFACTS["Emits 4 Canonical Artifacts:<br/>• artifacts/chip.gds<br/>• artifacts/chip.cdl<br/>• artifacts/mapped.v<br/>• artifacts/routed.v"]
 ```
 
-![S8 reference chip layout layers on SCL C1D](images/layout-layers.png)
-*Figure: S8 reference chip output on SCL C1D: standard-cell rows, contact, via, M1 and M2 layers.*
-
 ---
 
 ## Doctor and environment probe

@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
-import importlib.resources
 import json
 import os
 from pathlib import Path
@@ -31,7 +30,7 @@ from .targets.scl_c1d.stages.signoff import extraction_stage, sta_stage
 from .targets.scl_c1d.stages.simulation import STAND_IN_LIMITATION, routed_tests_stage, rtl_tests_stage
 from .targets.scl_c1d.stages.synthesis import synthesis_stage
 from .targets.scl_c1d.stages.technology import technology_stage
-from .targets.scl_c1d.profile import load_profile
+from .targets.scl_c1d.profile import load_profile, profile_path
 from .toolchain import Toolchain, ToolchainError, doctor, load_toolchain
 from .validation import validate_project_configuration
 
@@ -89,8 +88,7 @@ def write_run_manifest(
     end_time: str,
     argv: list[str],
 ) -> Artifact:
-    profile_path = Path(str(importlib.resources.files("chipflow").joinpath("targets/scl_c1d/profile-0.1.0.toml")))
-    profile_hash = sha256_file(profile_path)
+    profile_hash = sha256_file(profile_path())
     manifest_path = run_dir / "input-manifest.json"
     manifest_hash = sha256_file(manifest_path)
     toolchain_hash = sha256_file(toolchain.path)
@@ -130,6 +128,7 @@ def _validation_stages(project: ProjectConfig, toolchain: Toolchain, run_path: P
     Returns (toolchain_stage, elaboration_stage, configuration_stage, rows), or
     None after recording a cancelled result.
     """
+    profile_path()  # a missing private profile stops the run before any tool starts
     environment = doctor(toolchain, run_path / 'doctor')
     if environment['exit_code'] == 130:
         result = BuildResult((StageResult('toolchain', StageStatus.CANCELLED),), cancelled=True)

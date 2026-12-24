@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 from dataclasses import replace
 import json
 from pathlib import Path

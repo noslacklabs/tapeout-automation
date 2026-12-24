@@ -5,6 +5,7 @@ directory holding iverilog and vvp. Without it they skip with that reason.
 """
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 import json
 import os
 from pathlib import Path

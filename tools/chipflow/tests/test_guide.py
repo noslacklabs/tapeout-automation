@@ -1,6 +1,7 @@
 """The guided flow (spec, draft project), its MCP tools and prompt, the model policy and JSON output."""
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 import contextlib
 import io
 import json

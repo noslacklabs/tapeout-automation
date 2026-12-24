@@ -2,13 +2,22 @@
 
 The `scl_c1d` target runs chipflow's own Yosys/OpenROAD/KLayout stages on the confidential SCL C1D 1.2 µm kit,
 on the 2×2 mm frame. The kit is never fetched, copied into the repository or used in CI; every run needs a local
-installation and a hand-written toolchain file (`toolchains/local.wsl.toml`). Code lives in
-`tools/chipflow/chipflow/targets/scl_c1d/`: the process profile (`profile-0.1.0.toml`: pad frame, layers, vias,
-rails, assembly and P&R values) and the stages.
+installation and a hand-written toolchain file (`toolchains/local.wsl.toml`). The process profile (pad frame, layers,
+vias, rails, assembly and P&R values) holds kit values, so it is private too: see [the private profile](#the-private-profile).
+Code lives in `tools/chipflow/chipflow/targets/scl_c1d/`: the profile loader and the stages.
 
 Status (December 2026): physical flow, DRC, LVS and presubmission run on S8 (Milestone 3/4). OpenRCX extraction,
 shared STA ([signoff checks](signoff-checks.md)) and RTL/gate-level simulation stages exist and are covered by unit
-tests with the real profile, but have not run on the kit yet.
+tests, but have not run on the kit yet.
+
+## The private profile
+
+chipflow reads the profile from the file named by `CHIPFLOW_SCL_PROFILE`, or else from `profile-0.1.0.toml` in
+`tools/chipflow/chipflow/targets/scl_c1d/`, which git ignores. Without it, SCL commands stop before any tool starts and
+say where they looked. The open `librelane` target does not need it.
+
+The keys are those of [the tests' stand-in profile](../tools/chipflow/tests/data/scl_profile_standin.toml). Every length,
+position, layer number and electrical value in that file is invented, so it is good for the unit tests and wrong for a chip.
 
 ## Scope
 
@@ -79,7 +88,7 @@ flowchart TD
 
 The current SCL profile provides a fixed 2000 µm × 2000 µm boundary with 16 peripheral pad sites (12 configurable signal pads and 4 dedicated power pads: 2× `PVDD01`, 2× `PVSS01`). Its standard-cell allowlist contains 24 cells. Standard cells are organized in horizontal rows with M1 power rails and M2 top/bottom power distribution rings. These are technology-profile properties, rather than requirements of every chip automation engine.
 
-The pad-frame schematic below follows the [checked-in profile](../tools/chipflow/chipflow/targets/scl_c1d/profile-0.1.0.toml). Signal cell choices and port assignments come from each project's `pads.toml`; S8's SCK gate and CTS hook belong to its project configuration.
+The pad-frame schematic below follows the profile. Signal cell choices and port assignments come from each project's `pads.toml`; S8's SCK gate and CTS hook belong to its project configuration.
 
 ```mermaid
 flowchart TB
@@ -164,25 +173,10 @@ flowchart TD
 
 ## Worked example: S8 reference chip
 
-S8 is a bit-serial 8-bit CPU and the reference project in [projects/s8](../projects/s8). It is the only design run through the physical flow so far. Its RTL, pad map, constraints and enabled hooks exercise the shared engine on the SCL C1D profile; they do not define the engine's identity. The CPU source, `rtl/s8.v`, is private and not in this repository; [counter-scl](../projects/counter-scl) and [pwm-scl](../projects/pwm-scl) are complete. All images in `docs/images/` are S8 outputs and illustrate this example, rather than qualification of other designs or technologies.
+S8 is a bit-serial 8-bit CPU and the reference project in [projects/s8](../projects/s8). It is the only design run through the physical flow so far. Its RTL, pad map, constraints and enabled hooks exercise the shared engine on the SCL C1D profile; they do not define the engine's identity. The CPU source, `rtl/s8.v`, is private and not in this repository; [counter-scl](../projects/counter-scl) and [pwm-scl](../projects/pwm-scl) are complete. Layout pictures are not published, because they show the kit's cells and pads.
 
-![S8 reference chip assembled die on the SCL C1D frame](images/layout-die.png)
-*Figure 1: S8 reference chip, assembled die on the SCL C1D 1.2 µm 2×2 mm frame (OS0000.gds), with 16 peripheral pad sites and the standard-cell core.*
-
-### Visual layout and physical evidence
-
-| S8: 2×2 mm Pad Frame Layout | S8: Core Floorplan & Cell Rows |
-|:---:|:---:|
-| ![S8 pad frame on SCL C1D](images/frame-light.png) | ![S8 core floorplan](images/floorplan-light.png) |
-| *S8 output: fixed SCL C1D perimeter frame with 16 pad slots* | *S8 output: standard-cell placement rows and horizontal channels* |
-
-| S8: Clock Tree Distribution | S8: Routing Density & Congestion |
-|:---:|:---:|
-| ![S8 clock tree](images/clock-tree-light.png) | ![S8 routing density](images/routing-density-light.png) |
-| *S8 output: clock tree with the project's clock-gate isolation hook* | *S8 output: global and detailed route congestion map* |
-
-![S8 core routing and standard-cell detail](images/layout-zoom.png)
-*Figure 2: S8 reference chip, magnified core logic rows, standard-cell boundary alignment and dual-layer routing (M1/M2).*
+![S8 routing density](images/routing-density-light.png)
+*S8 output: global and detailed route congestion map.*
 
 ---
 

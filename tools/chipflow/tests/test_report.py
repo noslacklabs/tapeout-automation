@@ -1,6 +1,7 @@
 """chipflow report on hand-made runs: verdicts, problems first, timing, hash verification and run lookup."""
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 import hashlib
 import json
 from pathlib import Path

@@ -1,5 +1,6 @@
 """Tests for semantic validation (Phase 7: G4, D1)."""
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 from pathlib import Path
 import tempfile
 import unittest

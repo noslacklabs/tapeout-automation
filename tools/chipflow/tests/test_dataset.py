@@ -1,6 +1,7 @@
 """chipflow dataset export: which decisions become examples, privacy filters, splits and the example format."""
 from __future__ import annotations
 
+import scl_standin  # noqa: F401  (sets the stand-in SCL profile)
 import json
 from pathlib import Path
 import shutil

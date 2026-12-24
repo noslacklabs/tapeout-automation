@@ -32,3 +32,17 @@ projects/s8/rtl/
 # The presubmission checker and the milestone 1 flow report hold confidential SCL values; local copies only.
 tools/presubmit-check/
 reference/milestone1/flow-report.md
+# SCL kit values and records made from the kit; local copies only. See docs/scl-target.md.
+tools/chipflow/chipflow/targets/scl_c1d/profile-*.toml
+reference/milestone1/baseline.json
+reference/milestone1/limitations.json
+reference/milestone1/artifact-manifest.json
+reference/milestone1/source-inputs.json
+reference/s8/dependencies.json
+reference/s8/limitations.json
+reference/s8/m1-contract-audit.json
+reference/s8/pdk-files.json
+reference/foundation/doctor.json
+reference/foundation/probe.json
+toolchains/milestone1/fresh-startup-*/pdk-path-map.json
+toolchains/milestone1/fresh-startup-*/toolchain.toml
