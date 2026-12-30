@@ -7,8 +7,8 @@ for the layers that script leaves outside a density limit.
 ``check_fill`` compares the layout before and after:
 
 * every layer that is not a fill layer must be unchanged, shape for shape, and existing fill must still be there;
-* added fill must keep the process's fill rules (width, spacing, distance to drawn shapes) listed here. The IHP deck
-  run by the flow checks only two of them, the sky130 deck none, the gf180mcu deck all but the width.
+* added fill must keep the process's fill rules (width, spacing, distance to drawn shapes) listed here. The decks run
+  by the flow check less: IHP's two of them, sky130's only fill against wires, gf180mcu's all but the width.
 
 It says nothing about timing. Extraction reads the routed DEF, which has no fill, so the added capacitance is in no
 report: ``FILL_BLOCKER`` records that in every filled build.
@@ -55,7 +55,7 @@ def _sky130() -> dict[str, FillRule]:
     """The sizes and distances of the "wafflefill" style in open_pdks' sky130A-GDS.tech, which draws the PDK's fill.
 
     The widths are 10 nm under the nominal sizes, because the style's shrink steps let such shapes through.
-    No deck in the PDK checks fill rules, so these say "like the PDK's own fill", not "confirmed by the foundry".
+    The PDK has no deck for fill rules, so these say "like the PDK's own fill", not "confirmed by the foundry".
     """
     diff, poly, pad = ((65, 20), (65, 44)), (66, 20), (76, 20)
     rules = {
