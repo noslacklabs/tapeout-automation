@@ -85,9 +85,13 @@ STA uses the estimate and says so. `parasitic_validation` keeps its own verdict.
 
 ### Added
 
+- `fill = true` under `[floorplan]` adds layer fill to the finished layout, before DRC and LVS, with a required
+  `fill` check that nothing else changed and a `density` check. Qualified on IHP SG13G2: both larger examples then
+  meet all 16 density limits with exit 0. Untested on sky130A and gf180mcuD. Timing does not include the capacitance
+  of fill ([layer fill](docs/librelane-target.md#layer-fill)).
 - `python -m chipauto.signoff.density`: layer density of a finished GDS against the limits of IHP SG13G2, sky130A
-  or gf180mcuD ([signoff checks](docs/signoff-checks.md#layer-density-30-dec-2026)). Not part of `chipauto build`
-  yet, and ChipAuto does not add fill metal yet.
+  or gf180mcuD ([signoff checks](docs/signoff-checks.md#layer-density-30-dec-2026)). `chipauto build` runs it on
+  layouts with fill.
 - Two larger open examples, `projects/uart-fifo` and `projects/spi-regs`, with 34 planted bugs that their
   testbenches catch. Both build with exit 0 on all three open processes ([acceptance projects](docs/acceptance.md#larger-examples)).
 

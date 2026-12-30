@@ -13,7 +13,7 @@ from chipauto import __version__
 from chipauto.runner.execution import atomic_write_json, create_run, run_command, sha256_file
 from chipauto.runner.results import Artifact, BuildResult, CheckResult, CheckStatus, StageResult, StageStatus
 
-from chipauto.signoff import sim, spef, sta
+from chipauto.signoff import fill, sim, spef, sta
 from chipauto.signoff.evidence import Evidence, not_run
 from chipauto.signoff.parameters import write_parameter_overrides
 from chipauto.stages.evidence import EvidenceError
@@ -152,13 +152,15 @@ def _merge(check_id: str, checks: list[CheckResult], ev: Evidence) -> CheckResul
                        tuple(a for c in checks for a in c.evidence), dict(ev.inputs))
 
 
-def _stage_for(stage_id: str, checks: tuple[CheckResult, ...], evidence: tuple = ()) -> StageResult:
+def _stage_for(stage_id: str, checks: tuple[CheckResult, ...], evidence: tuple = (),
+               extra: tuple[CheckResult, ...] = ()) -> StageResult:
+    """``checks`` decide the stage's status; ``extra`` are only reported."""
     if any(c.status not in (CheckStatus.PASS, CheckStatus.FAIL) for c in checks):
-        return StageResult(stage_id, StageStatus.FAILED, checks, evidence,
+        return StageResult(stage_id, StageStatus.FAILED, (*checks, *extra), evidence,
                            error="; ".join(c.message for c in checks if c.status not in (CheckStatus.PASS, CheckStatus.FAIL)),
                            failure_kind="infrastructure")
     failed = any(c.status == CheckStatus.FAIL for c in checks)
-    return StageResult(stage_id, StageStatus.FAILED if failed else StageStatus.SUCCEEDED, checks, evidence,
+    return StageResult(stage_id, StageStatus.FAILED if failed else StageStatus.SUCCEEDED, (*checks, *extra), evidence,
                        failure_kind="design" if failed else None)
 
 
@@ -232,6 +234,30 @@ def _flow_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneTo
     failed = any(c.status == CheckStatus.FAIL for c in found)
     return StageResult("librelane", StageStatus.FAILED if failed else StageStatus.SUCCEEDED, tuple(found), logs,
                        failure_kind="design" if failed else None), flow_dir
+
+
+def _fill_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneToolchain, flow: StageResult,
+                flow_dir: Path, inputs: dict[str, str]) -> StageResult:
+    """Did the fill step add fill and nothing else, and does the filled layout meet the density limits?"""
+    if flow.failure_kind == "infrastructure":
+        return StageResult("fill", StageStatus.BLOCKED, tuple(not_run(i, "LibreLane did not finish") for i in ("fill", "density")),
+                           failed_ancestors=("librelane",))
+    stage = run_dir / "stages" / "fill"
+    stage.mkdir(parents=True)
+    ev = Evidence(run_dir, inputs)
+    layouts = llchecks.fill_layouts(flow_dir, project.top)
+    executable = shutil.which("klayout", path=":".join(toolchain.search_path))
+    if layouts is None or not executable:
+        why = "KLayout not on the toolchain path" if layouts else "the fill step produced no layout"
+        return StageResult("fill", StageStatus.FAILED, tuple(not_run(i, why) for i in ("fill", "density")), error=why,
+                           failure_kind="infrastructure")
+    plan, report = stage / "plan.json", stage / "report.json"
+    atomic_write_json(plan, dict(before=str(layouts[0]), after=str(layouts[1]), pdk=project.pdk, top=project.top, report=str(report)))
+    result = run_command([executable, "-b", "-zz", "-r", str(Path(fill.__file__).with_name("layout_runner.py")), "-rd", f"plan={plan}"],
+                         stage, project.timeout_seconds, toolchain.env, log_prefix="klayout")
+    data = json.loads(report.read_text(encoding="utf-8")) if result.succeeded and report.is_file() else None
+    checks = fill.assess(ev, data, [*layouts, report])
+    return _stage_for("fill", (checks[0],), checks[0].evidence, extra=(checks[1],))
 
 
 def _signoff_stage(run_dir: Path, project: LibreLaneProject, toolchain: LibreLaneToolchain, flow: StageResult,
@@ -349,16 +375,21 @@ def build(project_path: Path, toolchain_path: Path, argv: list[str], preflight_o
                 flow, flow_dir = _flow_stage(run.path, project, toolchain, inputs)
                 signoff = _signoff_stage(run.path, project, toolchain, flow, flow_dir, inputs)
                 routed = _routed_tests_stage(run.path, project, toolchain, signoff, flow_dir, mapping, inputs)
-                stages += [flow, signoff, routed, _artifact_stage(run.path, project, flow, flow_dir)]
+                filled = [_fill_stage(run.path, project, toolchain, flow, flow_dir, inputs)] if project.floorplan.fill else []
+                stages += [flow, *filled, signoff, routed, _artifact_stage(run.path, project, flow, flow_dir)]
             else:
                 stages += [StageResult("librelane", StageStatus.BLOCKED, failed_ancestors=("toolchain",)),
                            StageResult("signoff", StageStatus.BLOCKED, failed_ancestors=("toolchain",)),
                            StageResult("routed_tests", StageStatus.BLOCKED, failed_ancestors=("toolchain",)),
                            StageResult("artifacts", StageStatus.BLOCKED, failed_ancestors=("toolchain",))]
             blockers = list(llchecks.SIGNOFF_BLOCKERS) + list(project.manual_items)
+            required = llchecks.REQUIRED_CHECKS
+            if project.floorplan.fill:
+                blockers.append(fill.FILL_BLOCKER)
+                required = (*required, "fill")
             if not project.qualified_pdk:
                 blockers.append(f"{project.pdk}/{project.scl}: no qualified reference build for this PDK and library")
-            result = BuildResult(tuple(stages), required_checks=llchecks.REQUIRED_CHECKS,
+            result = BuildResult(tuple(stages), required_checks=required,
                                  required_artifacts=llchecks.REQUIRED_ARTIFACTS, signoff_blockers=tuple(blockers),
                                  minimum_checks=llchecks.REQUIRED_CHECKS, minimum_artifacts=llchecks.REQUIRED_ARTIFACTS)
             data = result.to_dict()

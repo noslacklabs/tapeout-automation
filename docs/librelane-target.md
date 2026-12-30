@@ -42,6 +42,53 @@ tile; there is no pad frame.
 `signoff_ready` stays false: extraction correlation, Icarus's missing timing checks and a submission bundle are
 listed as signoff blockers.
 
+## Layer fill
+
+```toml
+[floorplan]
+die_um = [210.0, 210.0]
+target_density_pct = 55.0
+fill = true
+```
+
+Foundries need every layer to cover a certain share of the die. `fill = true` adds unconnected fill shapes to the
+finished layout until it does. It is off by default. The step runs after `layout_xor` and before DRC and LVS, so DRC,
+LVS and `artifacts/chip.gds` are about the filled layout. LVS then extracts from the GDS instead of the DEF.
+
+On IHP SG13G2 the PDK's own fill macros run first. They only work inside a seal ring, so a layout without one gets a
+temporary frame. A metal layer that is still outside a limit gets ChipAuto's fill in place of the PDK's: rectangles
+within the PDK's fill rules, as far apart as the limits allow.
+
+| Check | PASS needs | NOT RUN (exit 2) when |
+|---|---|---|
+| `fill` (required when `fill = true`) | fill was added, every other layer and label is unchanged, and on IHP the new shapes keep the width, spacing and distance rules | the step produced no layout, or no fill |
+| `density` (not required) | every [density limit](signoff-checks.md#layer-density-30-dec-2026) met; otherwise WARN | layout unreadable |
+
+- **Timing leaves fill out.** Extraction reads the routed DEF, which has no fill, so the capacitance it adds is in no
+  report. Every filled build lists this as a signoff blocker.
+- **Fill the die, not a block inside it.** The LEF does not show fill, so wires that a larger chip routes over a filled
+  block could short to it. For a block, leave `fill` off and fill the finished chip.
+- **sky130A and gf180mcuD are untested.** They run the fill script that the PDK's LibreLane settings name
+  (`Magic.Filler`, `KLayout.Filler`). If a PDK names none, `fill` is NOT RUN. Their fill rules are not checked by
+  ChipAuto, only that nothing else changed.
+
+Results on 30 Dec 2026, cloud Linux, with `fill = true` in copies of the two larger examples:
+
+| | uart-fifo | spi-regs |
+|---|---|---|
+| Exit, required checks | 0, 25 of 25 | 0, 25 of 25 |
+| Density limits met | 16 of 16 (4 of 16 without fill) | 16 of 16 (4 of 16 without fill) |
+| Metal2 and Metal3 with only the PDK's fill (35% needed) | 14.0%, 12.5% | 16.8%, 16.1% |
+| Metal2 and Metal3 in the build | 40.7%, 41.0% | 37.8%, 43.7% |
+| Fill shapes | 8,854 | 5,996 |
+
+IHP's own density deck also reports no violation on either. As a test of the missing capacitance, STA was repeated
+with every wire capacitance raised by the same factor. Both designs pass all corners at 1.5 times. At 2 times
+`spi-regs` misses hold in the slow corner by under 1 ps.
+
+A 2 × 1.8 mm test layout (35 copies of the UART, never through the full flow) also meets all 16 limits, in every
+800 µm window. Filling it took about 5 minutes, most of it in the PDK's active and poly macro, and the check 2.5.
+
 ## What differs per process
 
 - **gf180mcuD, KLayout DRC.** The PDK's LibreLane configuration names no KLayout deck, so LibreLane alone would skip that check,

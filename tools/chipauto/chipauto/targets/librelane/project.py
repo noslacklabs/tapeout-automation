@@ -18,6 +18,10 @@ from .pdks import PROCESSES, Process
 
 SCHEMA_VERSION = 1
 
+# The LibreLane step that adds layer fill. IHP's gets chipauto's script; the other two run the script their PDK names
+# and have not been tried yet.
+FILL_STEPS = {"ihp-sg13g2": "KLayout.Filler", "sky130A": "Magic.Filler", "gf180mcuD": "KLayout.Filler"}
+
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*\Z")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\Z")
 _VAR = re.compile(r"[A-Z][A-Z0-9_]*\Z")
@@ -128,6 +132,7 @@ class Floorplan:
     die_um: tuple[float, float] | None
     core_utilization_pct: float | None
     target_density_pct: float
+    fill: bool = False            # add layer fill to the finished layout
 
 
 @dataclass(frozen=True)
@@ -233,6 +238,13 @@ class LibreLaneProject:
         for kind in ("TIMING", "SETUP", "HOLD", "MAX_SLEW", "MAX_CAP"):
             config[f"{kind}_VIOLATION_CORNERS"] = [""]
         config.update(self.process.config)
+        if self.floorplan.fill:
+            # After the two streamed layouts are compared, before DRC and extraction, so both see the filled layout.
+            config["meta"] = {"version": 2, "flow": "Classic",
+                              "substituting_steps": {"+Checker.XOR": FILL_STEPS[self.pdk]}}
+            config["MAGIC_EXT_USE_GDS"] = True
+            if self.pdk == "ihp-sg13g2":
+                config["KLAYOUT_FILLER_SCRIPT"] = str(Path(__file__).resolve().with_name("fill_ihp.py"))
         return config
 
 
@@ -335,7 +347,7 @@ def load_project(path: Path | str) -> LibreLaneProject:
     if reset.port not in {p.port for p in inputs}:
         raise ProjectError("io.inputs must constrain the reset port")
 
-    fp = _table(raw["floorplan"], "floorplan", {"die_um", "core_utilization_pct", "target_density_pct"}, {"target_density_pct"})
+    fp = _table(raw["floorplan"], "floorplan", {"die_um", "core_utilization_pct", "target_density_pct", "fill"}, {"target_density_pct"})
     if ("die_um" in fp) == ("core_utilization_pct" in fp):
         raise ProjectError("floorplan: give exactly one of die_um or core_utilization_pct")
     die = None
@@ -344,7 +356,10 @@ def load_project(path: Path | str) -> LibreLaneProject:
             raise ProjectError("floorplan.die_um must be [width, height]")
         die = tuple(_number(v, "floorplan.die_um", positive=True, maximum=20000.0) for v in fp["die_um"])
     util = _number(fp["core_utilization_pct"], "floorplan.core_utilization_pct", positive=True, maximum=90.0) if "core_utilization_pct" in fp else None
-    floorplan = Floorplan(die, util, _number(fp["target_density_pct"], "floorplan.target_density_pct", positive=True, maximum=95.0))
+    floorplan = Floorplan(die, util, _number(fp["target_density_pct"], "floorplan.target_density_pct", positive=True, maximum=95.0),
+                          fp.get("fill", False))
+    if not isinstance(floorplan.fill, bool):
+        raise ProjectError("floorplan.fill must be true or false")
 
     verification = _table(raw.get("verification", {}), "verification", {"rtl_tests", "manual_items"})
     tests = []

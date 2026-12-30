@@ -162,6 +162,29 @@ def _measure(areas: list[list[int]], box, tile: int, window_tiles: tuple[int, in
             yield covered / (width * height), x * tile, y * tile, width, height
 
 
+def measure(kdb, layout, cell, process: Process, only: str | None = None) -> tuple[list[Row], bool]:
+    """Measure the process's rules (or one layer's) on ``cell``; also say whether any checked layer has shapes."""
+    box, dbu = cell.bbox(), layout.dbu
+    rows, cache, covered = [], {}, False
+    for rule in (r for r in process.rules if only in (None, r.layer)):
+        step = rule.step_um
+        tile = round(step / dbu) if step else max(box.width(), box.height())
+        key = (rule.layer, tile)
+        if key not in cache:
+            cache[key] = _tile_areas(kdb, layout, cell, process.layers[rule.layer], box, tile)
+        areas = cache[key]
+        covered |= any(map(any, areas))
+        n = round(rule.window_um / step) if step else 1
+        measured = list(_measure(areas, box, tile, (n, n)))
+        lowest, highest = min(measured), max(measured)
+        low = rule.minimum is not None and lowest[0] < rule.minimum
+        high = rule.maximum is not None and highest[0] > rule.maximum
+        worst = lowest if low else highest if high else None
+        rows.append(Row(rule.name, rule.layer, rule.minimum, rule.maximum, lowest[0], highest[0], len(measured),
+                        not (low or high), tuple(round(v * dbu, 4) for v in worst[1:]) if worst else None))
+    return rows, covered
+
+
 def check_layout(gds: Path | str, pdk: str, top: str, *, scope: str = "macro",
                  die_um: tuple[float, float] | None = None) -> Report:
     """Measure every density rule of ``pdk`` on cell ``top`` of ``gds``. The die is the cell's bounding box."""
@@ -196,23 +219,7 @@ def check_layout(gds: Path | str, pdk: str, top: str, *, scope: str = "macro",
     if die_um is not None and any(abs(a - b) > 1.5 * dbu for a, b in zip(size, die_um)):
         return stop(f"layout is {size[0]:g} x {size[1]:g} um, the project's die is {die_um[0]:g} x {die_um[1]:g} um")
 
-    rows, cache, covered = [], {}, False
-    for rule in process.rules:
-        step = rule.step_um
-        tile = round(step / dbu) if step else max(box.width(), box.height())
-        key = (rule.layer, tile)
-        if key not in cache:
-            cache[key] = _tile_areas(kdb, layout, cell, process.layers[rule.layer], box, tile)
-        areas = cache[key]
-        covered |= any(map(any, areas))
-        n = round(rule.window_um / step) if step else 1
-        measured = list(_measure(areas, box, tile, (n, n)))
-        lowest, highest = min(measured), max(measured)
-        low = rule.minimum is not None and lowest[0] < rule.minimum
-        high = rule.maximum is not None and highest[0] > rule.maximum
-        worst = lowest if low else highest if high else None
-        rows.append(Row(rule.name, rule.layer, rule.minimum, rule.maximum, lowest[0], highest[0], len(measured),
-                        not (low or high), tuple(round(v * dbu, 4) for v in worst[1:]) if worst else None))
+    rows, covered = measure(kdb, layout, cell, process)
     if not covered:
         return stop(f"no shapes on any layer checked for {pdk}; wrong process or layer numbers")
 

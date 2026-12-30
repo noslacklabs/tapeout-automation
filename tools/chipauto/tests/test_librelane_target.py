@@ -306,6 +306,16 @@ class LibreLaneBuildTests(unittest.TestCase):
                 self.assertEqual(found[check], "NOT RUN")
                 self.assertEqual(code, 2)
 
+    def test_a_fill_step_that_did_nothing_is_not_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Fixture(Path(tmp))              # the stand-in flow has no fill step
+            fixture.project.write_text(PROJECT.replace("target_density_pct = 50.0", "target_density_pct = 50.0\nfill = true"))
+            code, result = fixture.build()
+        found = checks(result)
+        self.assertEqual((code, found["fill"], found["density"], found["drc"]), (2, "NOT RUN", "NOT RUN", "PASS"))
+        self.assertIn("fill", result["required_checks"])
+        self.assertTrue(any(b.startswith("fill: ") for b in result["signoff_blockers"]))
+
     def test_empty_test_output_is_not_run(self):
         code, found, _ = self.run_mode("clean", sim="hello\n")
         self.assertEqual((code, found["rtl_tests"]), (2, "NOT RUN"))
@@ -392,6 +402,24 @@ class LibreLaneProjectTests(unittest.TestCase):
     def test_tunable_override_is_passed_through(self):
         config = load_project(self.write(PROJECT + "[librelane]\nGRT_ADJUSTMENT = 0.2\n")).librelane_config(("/x.v",), "/x.sdc")
         self.assertEqual(config["GRT_ADJUSTMENT"], 0.2)
+
+    def test_fill_is_off_unless_asked_for(self):
+        config = load_project(self.write(PROJECT)).librelane_config(("/x.v",), "/x.sdc")
+        self.assertFalse({"meta", "KLAYOUT_FILLER_SCRIPT", "MAGIC_EXT_USE_GDS"} & config.keys())
+
+    def test_fill_adds_the_step_of_the_process(self):
+        filled = PROJECT.replace("target_density_pct = 50.0", "target_density_pct = 50.0\nfill = true")
+        for pdk, step, own in (("ihp-sg13g2", "KLayout.Filler", True), ("sky130A", "Magic.Filler", False),
+                               ("gf180mcuD", "KLayout.Filler", False)):
+            with self.subTest(pdk):
+                config = load_project(self.write(filled.replace('pdk = "ihp-sg13g2"', f'pdk = "{pdk}"'))).librelane_config(("/x.v",), "/x.sdc")
+                self.assertEqual(config["meta"]["substituting_steps"], {"+Checker.XOR": step})
+                self.assertTrue(config["MAGIC_EXT_USE_GDS"])
+                self.assertEqual("KLAYOUT_FILLER_SCRIPT" in config, own)
+                if own:
+                    self.assertTrue(Path(config["KLAYOUT_FILLER_SCRIPT"]).is_file())
+        with self.assertRaises(ProjectError):
+            load_project(self.write(filled.replace("fill = true", 'fill = "yes"')))
 
 
 class TargetMinimumTests(unittest.TestCase):

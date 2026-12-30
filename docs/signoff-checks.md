@@ -53,8 +53,9 @@ toolchain file. `parasitic_validation` is MANUAL: the PDK's extraction rules hav
 ## Layer density (30 Dec 2026)
 
 `chipauto.signoff.density` measures how much of the area each layer covers in a finished GDS and compares it with
-the limits of the process, for `ihp-sg13g2`, `sky130A` and `gf180mcuD`. It is a separate command for now, not a
-stage of `chipauto build`, and needs the `klayout` Python package:
+the limits of the process, for `ihp-sg13g2`, `sky130A` and `gf180mcuD`. `chipauto build` runs it when the project
+asks for [layer fill](librelane-target.md#layer-fill). For any other layout it is a separate command that needs the
+`klayout` Python package:
 
 ```bash
 python -m chipauto.signoff.density chip.gds --pdk ihp-sg13g2 --top uart_fifo --die-um 210 210
@@ -67,8 +68,8 @@ python -m chipauto.signoff.density chip.gds --pdk ihp-sg13g2 --top uart_fifo --d
 
 A missing or cut-off file, a wrong top cell, no shapes or another die size is NOT RUN (exit 2).
 
-- ChipAuto does not add fill metal yet, so layouts it builds are expected to WARN: 12 of 16 IHP limits, 12 of 14
-  sky130 limits and 4 or 5 of 6 gf180 limits on `uart-fifo` and `spi-regs`. Fill has to be added before a layout goes to a foundry.
+- Without fill a layout is expected to WARN: 12 of 16 IHP limits, 12 of 14 sky130 limits and 4 or 5 of 6 gf180 limits
+  on `uart-fifo` and `spi-regs`. With `fill = true` both meet all 16 on IHP. Fill has to be added before a layout goes to a foundry.
 - On the two IHP layouts the check gives the same flags and densities as IHP's own KLayout density deck, and it
   agrees with all 12 of gf180mcu's own pass and fail test layouts (`CHIPAUTO_TEST_GF180_DENSITY` points the tests
   at them). The sky130 limits have only been tested on generated layouts.

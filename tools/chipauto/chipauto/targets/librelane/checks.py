@@ -62,6 +62,15 @@ def _corners(metrics: dict) -> list[str]:
     return sorted({k.split("__corner:", 1)[1] for k in metrics if k.startswith("timing__setup__ws__corner:")})
 
 
+def fill_layouts(flow_dir: Path, top: str) -> tuple[Path, Path] | None:
+    """The layouts that went into and came out of the fill step."""
+    step = _step(flow_dir, "(?:klayout|magic)-filler")
+    if step is None or not (step / "state_in.json").is_file() or not (step / f"{top}.gds").is_file():
+        return None
+    before = json.loads((step / "state_in.json").read_text(encoding="utf-8")).get("gds")
+    return (Path(before), step / f"{top}.gds") if isinstance(before, str) and Path(before).is_file() else None
+
+
 def _step(flow_dir: Path, suffix: str) -> Path | None:
     hits = sorted(p for p in flow_dir.iterdir() if p.is_dir() and re.fullmatch(rf"\d+-{suffix}", p.name))
     return hits[-1] if hits else None
