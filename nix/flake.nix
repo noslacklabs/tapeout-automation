@@ -1,8 +1,8 @@
 {
-  # Open EDA tools for chipflow's LibreLane target, pinned to one nixpkgs snapshot.
+  # Open EDA tools for ChipAuto's LibreLane target, pinned to one nixpkgs snapshot.
   # The input is the immutable release tarball (no GitHub API needed); flake.lock records its hash.
   # These store paths are the ones the counter-ihp reference build ran on (see docs/install.md).
-  description = "chipflow open toolchain: OpenROAD/OpenSTA, Yosys, Magic, Netgen, KLayout, Verilator, Icarus, Python 3.14";
+  description = "ChipAuto open toolchain: OpenROAD/OpenSTA, Yosys, Magic, Netgen, KLayout, Verilator, Icarus, Python 3.14";
 
   inputs.nixpkgs.url = "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1144026.1e69be93f906/nixexprs.tar.zst";
 
@@ -18,20 +18,20 @@
       packages.${system} = {
         inherit python;
         default = pkgs.buildEnv {
-          name = "chipflow-tools";
+          name = "chipauto-tools";
           paths = tools ++ [ python pkgs.git pkgs.cacert ];
           pathsToLink = [ "/bin" "/share" "/etc" ];
         };
         # Compiler for the one LibreLane dependency without a Python 3.14 wheel (lln-libparse);
         # used only while pip installs, so the extension links the same libc and libstdc++ as the tools.
         build-tools = pkgs.buildEnv {
-          name = "chipflow-build-tools";
+          name = "chipauto-build-tools";
           paths = [ pkgs.stdenv.cc pkgs.gnumake pkgs.binutils ];
           pathsToLink = [ "/bin" ];
         };
         # Native libraries that pip-installed wheels in the LibreLane venv load at run time.
         runtime-libs = pkgs.symlinkJoin {
-          name = "chipflow-runtime-libs";
+          name = "chipauto-runtime-libs";
           paths = [ (pkgs.lib.getLib pkgs.stdenv.cc.cc) (pkgs.lib.getLib pkgs.expat) (pkgs.lib.getLib pkgs.zlib) ];
         };
       };

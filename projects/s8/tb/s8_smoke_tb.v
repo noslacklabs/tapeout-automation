@@ -1,4 +1,4 @@
-// S8 smoke test for chipflow: a serial RAM model and a short program.
+// S8 smoke test for ChipAuto: a serial RAM model and a short program.
 // Runs on the RTL and on the routed netlist. Prints one "PASS:" or "FAIL:" per case.
 //
 // RAM model, from s8.v: the CPU drives MOSI from flip-flops after each rising clk and
@@ -45,7 +45,9 @@ module s8_tb;
 
   reg [2:0] seen [0:7];
   integer outs = 0;
-  always @(gpo) if (!rst && outs < 8) begin seen[outs] = gpo; outs = outs + 1; end
+  reg [2:0] last = 3'd0;
+  // Sampled half a clock after the edge: in the routed netlist the three bits don't change at the same instant.
+  always @(negedge clk) if (!rst && gpo !== last && outs < 8) begin seen[outs] = gpo; last = gpo; outs = outs + 1; end
 
   task check(input ok, input [8*40-1:0] name); begin
     if (ok) $display("PASS: %0s", name); else $display("FAIL: %0s", name);

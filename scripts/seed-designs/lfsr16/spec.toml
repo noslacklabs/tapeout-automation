@@ -1,4 +1,4 @@
-schema = "chipflow.spec/1"
+schema = "chipauto.spec/1"
 name = "lfsr16"
 top = "lfsr16"
 target = "librelane"

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Seed runs for the agent dataset: copies of the public projects with planted problems, each run through
-`chipflow agent`, one run log per variant. Uses only public designs and the open IHP PDK.
+`chipauto agent`, one run log per variant. Uses only public designs and the open IHP PDK.
 
-    . ~/.local/share/chipflow/env.sh
+    . ~/.local/share/chipauto/env.sh
     python3 scripts/seed_runs.py --out seed --jobs 2                      # seed-v1: counter and PWM
     python3 scripts/seed_runs.py --set designs --out seed --jobs 3 --prune  # seed-v2: eight more designs
-    chipflow dataset export seed/logs/*.jsonl --out seed/dataset
+    chipauto dataset export seed/logs/*.jsonl --out seed/dataset
 """
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ VARIANTS = [
 
 # ---------------------------------------------------------------- set "designs" (seed-v2)
 # Small public designs in scripts/seed-designs, each a spec.toml plus RTL and a self-checking testbench.
-# Every variant is created through the guided flow (chipflow.guide.create_project) from a changed spec,
+# Every variant is created through the guided flow (chipauto.guide.create_project) from a changed spec,
 # then given a planted problem. Numbers come from baseline builds at 20 ns (cells, die area, slow-corner path).
 DESIGNS = REPO / "scripts" / "seed-designs"
 BASELINE = {  # die side at the default 40% utilization (um), slow-corner path at 20 ns with 4 ns I/O delays (ns)
@@ -110,8 +110,8 @@ def design_variants() -> list[tuple]:
 
 
 def make_design_variant(variant, project: Path) -> None:
-    sys.path.insert(0, str(REPO / "tools" / "chipflow"))
-    from chipflow import guide
+    sys.path.insert(0, str(REPO / "tools" / "chipauto"))
+    from chipauto import guide
     name, design, spec_changes, chip_changes, bug, _, _ = variant
     folder = DESIGNS / design
     spec = guide.load_spec(folder / "spec.toml")
@@ -130,7 +130,7 @@ def make_design_variant(variant, project: Path) -> None:
     (project / guide.DRAFT).unlink()
 
 
-def run(variant, out: Path, chipflow: list[str], max_attempts: int, prune: bool = False) -> tuple[str, int]:
+def run(variant, out: Path, chipauto: list[str], max_attempts: int, prune: bool = False) -> tuple[str, int]:
     name = variant[0]
     project = out / "variants" / name
     if project.exists():
@@ -145,7 +145,7 @@ def run(variant, out: Path, chipflow: list[str], max_attempts: int, prune: bool 
             change(project)
     log = out / "logs" / f"{name}.jsonl"
     log.unlink(missing_ok=True)
-    argv = [*chipflow, "agent", str(project), "--out", str(out / "attempts"), "--log", str(log),
+    argv = [*chipauto, "agent", str(project), "--out", str(out / "attempts"), "--log", str(log),
             "--max-attempts", str(max_attempts), *flags]
     with (out / "logs" / f"{name}.out").open("w") as handle:
         code = subprocess.run(argv, stdout=handle, stderr=subprocess.STDOUT).returncode
@@ -162,7 +162,7 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--max-attempts", type=int, default=5)
     parser.add_argument("--only", nargs="*", help="variant names to run")
-    parser.add_argument("--chipflow", default="chipflow")
+    parser.add_argument("--chipauto", default="chipauto")
     parser.add_argument("--set", choices=["projects", "designs", "all"], default="projects",
                         help="projects: planted problems in counter-ihp and pwm-ihp (seed-v1); designs: the "
                              "scripts/seed-designs set (seed-v2)")
@@ -182,7 +182,7 @@ def main() -> int:
             print(f"{v[0]}: {v[-1]}")
         return 0
     with ThreadPoolExecutor(args.jobs) as pool:
-        for name, code in pool.map(lambda v: run(v, out, args.chipflow.split(), args.max_attempts, args.prune), chosen):
+        for name, code in pool.map(lambda v: run(v, out, args.chipauto.split(), args.max_attempts, args.prune), chosen):
             print(f"{name}: agent exit {code}", flush=True)
     return 0
 

@@ -1,8 +1,8 @@
-# Example toolchain for the LibreLane target. `chipflow toolchain init` (docs/install.md) writes one for you;
+# Example toolchain for the LibreLane target. `chipauto toolchain init` (docs/install.md) writes one for you;
 # to write it by hand, copy this to toolchains/local.librelane.toml
 # (ignored by git) and fill in your paths. Nothing is taken from your shell's PATH:
 # LibreLane finds Yosys, OpenROAD, Magic, Netgen, KLayout and Verilator only on
-# environment.path, and `chipflow doctor` fingerprints each one.
+# environment.path, and `chipauto doctor` fingerprints each one.
 schema_version = 1
 kind = "librelane"
 

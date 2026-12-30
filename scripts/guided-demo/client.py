@@ -2,13 +2,13 @@
 
     python3 scripts/guided-demo/client.py WORK_DIR WORK_DIR/mcp-log.jsonl scripts/guided-demo/pwm_top.v scripts/guided-demo/pwm_top_tb.v
 
-Needs the toolchain (CHIPFLOW_TOOLCHAIN) for the builds. It starts `chipflow mcp --root WORK_DIR`, accepts the
+Needs the toolchain (CHIPAUTO_TOOLCHAIN) for the builds. It starts `chipauto mcp --root WORK_DIR`, accepts the
 example spec, creates the draft, writes the PWM RTL and testbench through write_file, builds until exit 0,
 finishes the draft and runs agent_loop. No model is called.
 """
 import json, subprocess, sys, time
 root, log = sys.argv[1], sys.argv[2]
-proc = subprocess.Popen([sys.executable, "-m", "chipflow", "mcp", "--root", root, "--log", log],
+proc = subprocess.Popen([sys.executable, "-m", "chipauto", "mcp", "--root", root, "--log", log],
                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 n = 0
 def rpc(method, params=None):

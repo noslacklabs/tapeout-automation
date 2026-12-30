@@ -1,4 +1,4 @@
-# Written by `chipflow init`; slots follow the profile's qualified slots.
+# Written by `chipauto init`; slots follow the profile's qualified slots.
 schema_version = 1
 frame = "scl-c1d-2mm"
 profile_version = "0.1.0"

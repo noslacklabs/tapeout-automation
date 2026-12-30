@@ -1,4 +1,4 @@
-// Starter design written by `chipflow init`: a counter with enable and a wrap flag.
+// Starter design written by `chipauto init`: a counter with enable and a wrap flag.
 // Replace it with your own RTL and update chip.toml (ports, clock, reset, tests).
 module counter (
     input  wire       clk,

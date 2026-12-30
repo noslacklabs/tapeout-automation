@@ -19,7 +19,7 @@ def main():
     if tool == "vvp":
         command.append("-i")  # Flush startup $display lines before cocotb logs.
     command.extend(sys.argv[1:])
-    audit = Path(os.environ["CHIPFLOW_PROCESS_AUDIT"])
+    audit = Path(os.environ["CHIPAUTO_PROCESS_AUDIT"])
     logs = audit.with_suffix(".logs")
     logs.mkdir(parents=True, exist_ok=True)
     identifier = tool + "-" + uuid.uuid4().hex

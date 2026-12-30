@@ -3,7 +3,7 @@
 > This page covers the SCL target on a local WSL setup and describes it as of November 2026. For the open
 > toolchain, start with the [quickstart](quickstart.md).
 
-`chipflow` separates three things: the generic engine coordinates runs, tools and
+`chipauto` separates three things: the generic engine coordinates runs, tools and
 evidence; the SCL C1D 1.2 µm technology profile defines the currently supported
 2×2 mm frame, cells and pad rules; each chip project supplies RTL, configuration,
 constraints, pad mapping and tests. S8, a bit-serial 8-bit CPU, is the reference
@@ -31,9 +31,9 @@ which is not in this repository; `projects/counter-scl/chip.toml` works in the s
 
 ```mermaid
 flowchart TD
-    DOCTOR["<b>1. chipflow doctor</b><br/><code>--toolchain toolchains/local.wsl.toml --probe</code>"]
-    VALIDATE["<b>2. chipflow validate</b><br/><code>projects/s8/chip.toml --toolchain ...</code>"]
-    BUILD["<b>3. chipflow build</b><br/><code>projects/s8/chip.toml --toolchain ...</code>"]
+    DOCTOR["<b>1. chipauto doctor</b><br/><code>--toolchain toolchains/local.wsl.toml --probe</code>"]
+    VALIDATE["<b>2. chipauto validate</b><br/><code>projects/s8/chip.toml --toolchain ...</code>"]
+    BUILD["<b>3. chipauto build</b><br/><code>projects/s8/chip.toml --toolchain ...</code>"]
 
     DOCTOR -->|Verifies OS, Nix binaries, SHA-256 fingerprints & geometry probe| ENV_OK["Environment Qualified"]
     ENV_OK --> VALIDATE
@@ -49,8 +49,8 @@ flowchart TD
 From this project directory in WSL, the existing reference Python can run the source package:
 
 ```bash
-cd tools/chipflow
-/home/sushant/.venvs/presubmit-check/bin/python -m chipflow doctor \
+cd tools/chipauto
+~/.venvs/presubmit-check/bin/python -m chipauto doctor \
   --toolchain ../../toolchains/local.wsl.toml --probe --run-root ../../work/probes
 ```
 
@@ -70,12 +70,12 @@ and Nix-store identity retained separately.
 
 ## Package installation and offline verification
 
-The source package is installable with `python -m pip install ./tools/chipflow`.
+The source package is installable with `python -m pip install ./tools/chipauto`.
 For offline installation of the built wheel, use:
 
 ```bash
 python -m pip install --no-index --no-deps work/m3-final-20261108/wheel-dist/chipflow-0.1.0.dev5-py3-none-any.whl
-chipflow --help
+chipauto --help
 ```
 
 That interpreter must already have the pinned EDA Python dependencies for the
@@ -105,19 +105,19 @@ Project commands have the following execution boundaries:
 
 ```bash
 # Fast structural and syntax validation
-chipflow validate path/to/chip.toml --structure-only
+chipauto validate path/to/chip.toml --structure-only
 
 # Full semantic preflight validation (toolchain, elaboration, configuration)
-chipflow validate path/to/chip.toml --toolchain toolchains/local.wsl.toml
+chipauto validate path/to/chip.toml --toolchain toolchains/local.wsl.toml
 
 # Full build: preflight + physical implementation (synthesis, PnR, assembly)
-chipflow build path/to/chip.toml --toolchain toolchains/local.wsl.toml
+chipauto build path/to/chip.toml --toolchain toolchains/local.wsl.toml
 ```
 
 Full validation returns 0 when toolchain, elaboration, and configuration checks pass,
 and returns 2 on check failure.
 
-`chipflow build` runs preflight validation, technology staging, synthesis, floorplanning,
+`chipauto build` runs preflight validation, technology staging, synthesis, floorplanning,
 OpenROAD placement, CTS with clock-gate isolation, detailed routing with retry tuning, top GDS
 assembly in SCL's 2×2 mm frame, hierarchical CDL netlist generation, and KLayout metal-only power
 connectivity checking. It copies all 4 release artifacts to `artifacts/`:
@@ -137,12 +137,12 @@ See [result-contract.md](result-contract.md) for full exit-code and evidence rul
 
 ## Unit and integration tests
 
-The suite contains 138 tests, including malformed DEF, alias/constant/model preservation, producer-identity and constraint-consumption regressions. Real-tool tests skip unless `CHIPFLOW_TEST_TOOLCHAIN` names a toolchain file, and the geometry test skips if KLayout is unavailable. Help and nonphysical tests work without EDA packages. Run from `tools/chipflow`:
+The suite contains 138 tests, including malformed DEF, alias/constant/model preservation, producer-identity and constraint-consumption regressions. Real-tool tests skip unless `CHIPAUTO_TEST_TOOLCHAIN` names a toolchain file, and the geometry test skips if KLayout is unavailable. Help and nonphysical tests work without EDA packages. Run from `tools/chipauto`:
 
 ```bash
 # Windows
 python -m unittest discover -s tests -v
 
 # Linux / WSL
-CHIPFLOW_TEST_TOOLCHAIN="$PWD/../../toolchains/local.wsl.toml" /home/sushant/.venvs/presubmit-check/bin/python -m unittest discover -s tests -v
+CHIPAUTO_TEST_TOOLCHAIN="$PWD/../../toolchains/local.wsl.toml" ~/.venvs/presubmit-check/bin/python -m unittest discover -s tests -v
 ```

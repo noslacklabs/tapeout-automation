@@ -1,5 +1,5 @@
 // Self-checking test for the starter design. Prints one "PASS:" or "FAIL:" line per case;
-// chipflow compares the PASS count with verification.rtl_tests.expected_passes. Outputs are
+// ChipAuto compares the PASS count with verification.rtl_tests.expected_passes. Outputs are
 // sampled half a cycle after the edge so the test also holds on the routed netlist with delays.
 `timescale 1ns/1ps
 module counter_tb;

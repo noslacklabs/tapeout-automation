@@ -18,9 +18,9 @@ import tempfile
 import uuid
 
 WORKSPACE = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(WORKSPACE / 'tools/chipflow'))
-from chipflow.runner.execution import atomic_write_json, run_command, sha256_file
-from chipflow.toolchain import load_toolchain, verify_file
+sys.path.insert(0, str(WORKSPACE / 'tools/chipauto'))
+from chipauto.runner.execution import atomic_write_json, run_command, sha256_file
+from chipauto.toolchain import load_toolchain, verify_file
 
 
 def read(path: Path) -> dict:
@@ -46,7 +46,7 @@ def verify_inputs(state: dict) -> None:
 def restore_staging(state: dict) -> None:
     """Restore an evicted /tmp workspace from hash-checked retained inputs."""
     staging = Path(state['staging'])
-    if staging.parent != Path('/tmp') or not staging.name.startswith('chipflow-m1-'):
+    if staging.parent != Path('/tmp') or not staging.name.startswith('chipauto-m1-'):
         raise ValueError('unexpected staging path')
     if (Path(state['source']) / 'flow/README.md').is_file():
         return
@@ -84,7 +84,7 @@ def prepare() -> Path:
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
     run = WORKSPACE / 'work/milestone1' / ('reference-' + stamp)
     run.mkdir(parents=True, exist_ok=False)
-    staging = Path(tempfile.mkdtemp(prefix='chipflow-m1-', dir='/tmp'))
+    staging = Path(tempfile.mkdtemp(prefix='chipauto-m1-', dir='/tmp'))
     staged_source = staging / 'source'
     staged_source.mkdir()
     inputs = []
@@ -191,7 +191,7 @@ def ram_audit(state: dict) -> None:
         shutil.copyfile(WORKSPACE / 'scripts/m1_process_wrapper.py', target)
         target.chmod(0o755)
     extra = dict(PATH=str(binaries) + ':' + state['environment']['PATH'],
-                 CHIPFLOW_PROCESS_AUDIT=str(build / 'ram-process-audit.jsonl'))
+                 CHIPAUTO_PROCESS_AUDIT=str(build / 'ram-process-audit.jsonl'))
     python = str(Path(state['home']) / 'tool-eval/venv/bin/python')
     for name, options in (('ram-positive-audited', ['--routed', str(build)]), ('ram-negative-audited', ['--period', '40'])):
         state['stages'][name] = run_stage(state, name, [python, str(source / 'tb/run_ram_model.py'),

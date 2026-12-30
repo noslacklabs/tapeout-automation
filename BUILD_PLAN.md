@@ -31,8 +31,8 @@ The initial release is a development flow. The known raw-extraction failure must
 ```text
 Tapeout Automation/
   tools/
-    chipflow/                 # Installable Python package and CLI
-      chipflow/
+    chipauto/                 # Installable Python package and CLI
+      chipauto/
         config/               # Schema, validation, resolved configuration
         runner/               # Stage dependencies, processes, result collection
         stages/               # Synthesis, P&R, assembly, checks, timing, simulation
@@ -73,11 +73,11 @@ Argument arrays do not solve paths embedded inside Tcl, Yosys scripts or CDL inc
 Proposed user workflow, to be implemented:
 
 ```text
-chipflow doctor --toolchain local.toml
-chipflow init projects/new-chip --template scl-c1d-2mm
-chipflow validate projects/new-chip/chip.toml --toolchain local.toml
-chipflow build projects/new-chip/chip.toml --toolchain local.toml
-chipflow report <run-directory>
+chipauto doctor --toolchain local.toml
+chipauto init projects/new-chip --template scl-c1d-2mm
+chipauto validate projects/new-chip/chip.toml --toolchain local.toml
+chipauto build projects/new-chip/chip.toml --toolchain local.toml
+chipauto report <run-directory>
 ```
 
 `init` supplies a documented example and marks required user inputs. It must not silently invent electrical constraints or report a generated template as a verified chip.
@@ -100,7 +100,7 @@ Acceptance: a documented dependency map, toolchain recipe and baseline manifest 
 
 Status: **complete, 8 November 2026**. [Milestone report](docs/milestone-2.md), [validation contract](docs/m2-validation-contract.md). All items implemented and tested: 111 tests (111/111 in WSL with the real toolchain; 101 pass and 10 real-tool integration tests skip on Windows), after the fixes in [the verification report](docs/milestone-2-verification.md), verified wheel `chipflow-0.1.0.dev4-py3-none-any.whl`, S8 real preflight validation passing (exit 0), S8 build preflight (exit 2, physical adapters deferred to Milestone 3), and negative test fixtures detecting violations.
 
-1. Create the installable `chipflow` package with `doctor`, `validate` and the build runner. Add `init` with the profile template during milestone 3 and `report` with the reporting adapters during milestone 4.
+1. Create the installable `chipauto` package with `doctor`, `validate` and the build runner. Add `init` with the profile template during milestone 3 and `report` with the reporting adapters during milestone 4.
 2. Use a bounded Yosys elaboration to obtain structured port/net information with resolved includes, defines and parameters. Validate top-module existence, port and pad coverage, bus indices, supported pad types, clocks, constraints, frame capacity and output locations before expensive stages. Reject unsupported state elements, unresolved black boxes and unmapped technology cells; check relevant netlist properties again after synthesis.
 3. Make tool/PDK locations configurable. Check tool versions and required libraries; explain unsupported or missing installations.
 4. Give every run a new directory containing a resolved configuration, input manifest, stage logs, commands, versions and SHA-256 artifact hashes. Snapshot the complete project dependency set, including includes, constraints, test data and hooks. Record seeds, thread counts and relevant environment variables. Verify external PDK/deck fingerprints at consumption; reject drift instead of combining different inputs in one run.

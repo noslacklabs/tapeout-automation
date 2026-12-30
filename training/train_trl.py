@@ -1,11 +1,11 @@
-"""LoRA fine-tune on the chipflow agent dataset with TRL, then write replies for `chipflow dataset score`.
+"""LoRA fine-tune on the chipauto agent dataset with TRL, then write replies for `chipauto dataset score`.
 
 NOT RUN YET. Needs a CUDA GPU (about 24 GB with --four-bit for a 7-8B model) and
     pip install "torch" "transformers>=4.51" "trl>=0.19" "peft>=0.15" "datasets" "bitsandbytes"
 Nothing is uploaded: the adapter and predictions are written to --out only.
 
     python training/train_trl.py --data datasets/seed-v2 --base Qwen/Qwen2.5-Coder-7B-Instruct --four-bit
-    chipflow dataset score datasets/seed-v2/val.jsonl --predictions training/out/predictions.jsonl
+    chipauto dataset score datasets/seed-v2/val.jsonl --predictions training/out/predictions.jsonl
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ def to_prompt_completion(row: dict) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--data", type=Path, required=True, help="folder written by chipflow dataset export")
+    parser.add_argument("--data", type=Path, required=True, help="folder written by chipauto dataset export")
     parser.add_argument("--base", default="Qwen/Qwen2.5-Coder-7B-Instruct", help="or Qwen/Qwen3-8B")
     parser.add_argument("--out", type=Path, default=Path("training/out"))
     parser.add_argument("--epochs", type=float, default=3.0)
@@ -53,7 +53,7 @@ def main() -> None:
     trainer.train()
     trainer.save_model(str(args.out / "adapter"))
 
-    # Greedy replies on the validation split, in the form `chipflow dataset score` reads.
+    # Greedy replies on the validation split, in the form `chipauto dataset score` reads.
     model = trainer.model.eval()
     with (args.out / "predictions.jsonl").open("w", encoding="utf-8") as handle:
         for row in raw["validation"]:

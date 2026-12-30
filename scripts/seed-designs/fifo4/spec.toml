@@ -1,4 +1,4 @@
-schema = "chipflow.spec/1"
+schema = "chipauto.spec/1"
 name = "fifo4"
 top = "fifo4"
 target = "librelane"

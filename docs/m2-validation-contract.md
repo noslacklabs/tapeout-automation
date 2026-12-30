@@ -1,10 +1,10 @@
 # Milestone 2 validation contract
 
-This document extends `project-format.md`, `stage-contracts.md` and `result-contract.md`, which stay bound to milestone 1 and are not edited. Where they conflict with it, this document wins for the Milestone 2 closeout version, chipflow 0.1.0.dev4. It describes the implemented behavior and its limits.
+This document extends `project-format.md`, `stage-contracts.md` and `result-contract.md`, which stay bound to milestone 1 and are not edited. Where they conflict with it, this document wins for the Milestone 2 closeout version, ChipAuto 0.1.0.dev4. It describes the implemented behavior and its limits.
 
 ## 1. What changed from milestone 1
 
-Milestone 1 said full validation always exits nonzero. That no longer holds. `chipflow validate <chip.toml> --toolchain <toolchain.toml>` now runs three gates in one new run directory: `toolchain`, `elaboration` and `configuration`.
+Milestone 1 said full validation always exits nonzero. That no longer holds. `chipauto validate <chip.toml> --toolchain <toolchain.toml>` now runs three gates in one new run directory: `toolchain`, `elaboration` and `configuration`.
 
 | Command | Exit |
 |---|---|
@@ -15,7 +15,7 @@ Milestone 1 said full validation always exits nonzero. That no longer holds. `ch
 
 ```mermaid
 flowchart TD
-    START(["chipflow validate"]) --> G1["Gate 1: Toolchain Validation<br/>Verify pinned Nix tools, binaries & PDK hashes"]
+    START(["chipauto validate"]) --> G1["Gate 1: Toolchain Validation<br/>Verify pinned Nix tools, binaries & PDK hashes"]
     G1 -- PASS --> G2["Gate 2: Bounded Elaboration (Yosys 0.33)<br/>Synthesize AST, verify single clock, no latches/blackboxes"]
     G1 -- FAIL --> BLK1["Exit 2 (BLOCKED)"]
     G2 -- PASS --> G3["Gate 3: Configuration & Pad Qualification Gate<br/>10 pad checks, IO coverage & clock cone checks"]
@@ -83,7 +83,7 @@ Top-level keys are `schema_version = 1`, `frame` and `profile_version`, plus a `
 - `port` names one bit: `name` for an unranged 1-bit port, otherwise `name[i]` with the HDL index. For an unranged 1-bit port, `a` and `a[0]` are the same bit.
 - Profile 0.1.0 has no qualified unused-slot policy. Any `unused` slot fails `pads.unused` with "no qualified unused-slot policy in profile 0.1.0". So only designs that use all 12 signal slots can fully validate in this milestone.
 
-## 6. Profile (`chipflow/technologies/scl_c1d/profile-0.1.0.toml`)
+## 6. Profile (`chipauto/technologies/scl_c1d/profile-0.1.0.toml`)
 
 > Since December 2026 the profile is private and is not in this repository: see [SCL target](scl-target.md#the-private-profile).
 
@@ -191,7 +191,7 @@ Each run directory contains:
 | `inputs/project/…` | The snapshot itself |
 | `resolved-project.json` | The resolved configuration |
 | `toolchain.toml`, `resolved-toolchain.json`, `doctor/doctor.json` | The toolchain and its doctor results |
-| `run-manifest.json` | chipflow, schema and profile versions; profile SHA-256; argv; start and end times (UTC); platform; Python; toolchain and input-manifest SHA-256; seed, threads and timeout; environment overrides passed to tools (none so far); and a snapshot of `LANG`, `LC_ALL`, `PATH`, `PYTHONUTF8`, `PYTHONIOENCODING` and `TMPDIR` |
+| `run-manifest.json` | ChipAuto, schema and profile versions; profile SHA-256; argv; start and end times (UTC); platform; Python; toolchain and input-manifest SHA-256; seed, threads and timeout; environment overrides passed to tools (none so far); and a snapshot of `LANG`, `LC_ALL`, `PATH`, `PYTHONUTF8`, `PYTHONIOENCODING` and `TMPDIR` |
 | `execution.json`, `stages/elaboration/…` | `command.json`, logs, `stage-input.json`, `path-map.json`, `elab.ys`, `deps.txt`, `elab.json`, `elab.log` and `design.json` |
 | `validation.json`, `pad-plan.json`, `result.json` | Configuration rows, the pad plan when all pad checks pass, and the overall result; plus `elaboration-rejected.json` when an input is refused before Yosys |
 

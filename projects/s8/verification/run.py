@@ -1,4 +1,4 @@
-"""Run S8 downstream checks on an existing chipflow physical run, without rebuilding it.
+"""Run S8 downstream checks on an existing ChipAuto physical run, without rebuilding it.
 
 This project-specific qualification runner uses fingerprinted reference helpers.
 It does not implement generic milestone-4 adapters or claim silicon signoff.
@@ -23,13 +23,13 @@ import uuid
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools/chipflow"))
+sys.path.insert(0, str(ROOT / "tools/chipauto"))
 sys.path.insert(0, str(ROOT / "scripts"))
-from chipflow.config import load_project
-from chipflow.runner.execution import atomic_write_json, run_command, sha256_file
-from chipflow.toolchain import doctor, load_toolchain, verify_file
+from chipauto.config import load_project
+from chipauto.runner.execution import atomic_write_json, run_command, sha256_file
+from chipauto.toolchain import doctor, load_toolchain, verify_file
 from m1_collect import drc_evidence, lvs_evidence, xunit_evidence, proof_evidence, extraction_evidence
-from chipflow.targets.scl_c1d.stages.def_model import read_def
+from chipauto.targets.scl_c1d.stages.def_model import read_def
 
 
 def read(path):
@@ -100,7 +100,7 @@ class Verification:
         self.runtime = Path(self.state["runtime"])
         # WSL's temporary aliases can disappear between tool sessions. All
         # durable data lives inside this run; only the short alias is rebuilt.
-        require(self.runtime.parent == Path("/tmp") and self.runtime.name.startswith("chipflow-s8-check-"),
+        require(self.runtime.parent == Path("/tmp") and self.runtime.name.startswith("chipauto-s8-check-"),
                 "unexpected runtime alias")
         if not self.runtime.exists():
             target = self.out / "runtime"
@@ -112,7 +112,7 @@ class Verification:
         self.checks = self.state.setdefault("checks", {})
         self.commands = self.state.setdefault("commands", {})
         self.lock = threading.RLock()
-        self.env = {"CHIPFLOW_RUNTIME_ROOT": str(self.runtime), "PYTHONDONTWRITEBYTECODE": "1",
+        self.env = {"CHIPAUTO_RUNTIME_ROOT": str(self.runtime), "PYTHONDONTWRITEBYTECODE": "1",
                     "LC_ALL": "C.UTF-8", "PYTHONNOUSERSITE": "1",
                     "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
 
@@ -181,7 +181,7 @@ class Verification:
         out.mkdir(parents=True, exist_ok=False)
         durable = out / "runtime"
         durable.mkdir()
-        runtime = Path("/tmp") / ("chipflow-s8-check-" + uuid.uuid4().hex[:12])
+        runtime = Path("/tmp") / ("chipauto-s8-check-" + uuid.uuid4().hex[:12])
         runtime.symlink_to(durable, target_is_directory=True)
         source = runtime / "source"
         baseline = read(ROOT / "reference/milestone1/baseline.json")
@@ -202,7 +202,7 @@ class Verification:
             text = data.decode("utf-8") if item.suffix == ".py" else None
             changed = text
             if text is not None and "pathlib.Path.home()" in text:
-                changed = text.replace("pathlib.Path.home()", "pathlib.Path(os.environ['CHIPFLOW_RUNTIME_ROOT'])")
+                changed = text.replace("pathlib.Path.home()", "pathlib.Path(os.environ['CHIPAUTO_RUNTIME_ROOT'])")
                 module = ast.parse(changed)
                 insertion = 0
                 for node in module.body:
@@ -512,7 +512,7 @@ puts "### COVERAGE_END"
                                                      seeded_process_audit=str(seeded_audit))
         self.save()
         def env(audit):
-            return {"PATH": str(binaries) + ":" + self.env["PATH"], "CHIPFLOW_PROCESS_AUDIT": str(audit)}
+            return {"PATH": str(binaries) + ":" + self.env["PATH"], "CHIPAUTO_PROCESS_AUDIT": str(audit)}
         python = self.state["simulation_python"]
         return [
             ("seeded-sdf", [python, source / "tb/routed_random.py", build, "--output", seeded,

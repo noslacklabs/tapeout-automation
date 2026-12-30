@@ -16,7 +16,7 @@ SHA-256 values reject drift; changing a pin requires a new reviewed reference.
 | Component | Captured pin |
 |---|---|
 | Yosys synthesis / Liberty conversion | Debian `0.33-5build2`, banner 0.33 / `2584903a060` |
-| Icarus compiler and vvp | Debian `12.0-2build2`, banner 12.0 |
+| Icarus compiler and vvp | Debian `12.0-2build2`, banner 12.0. Routed simulation with SDF needs 13.0 (`-ginterconnect`) |
 | Python / venv | Debian `3.12.3-1ubuntu0.17` |
 | OpenROAD | Nix `26Q3`, store output and derivation in `pins/reference-20261107/provenance.json` |
 | KLayout batch | Nix `0.30.7`, separately recorded derivation |

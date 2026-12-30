@@ -30,5 +30,5 @@ The older physical source differs from current RTL. A new immutable engineering
 snapshot has now been built and verified under milestone 1, without relabeling
 old results. Fresh isolated Ubuntu binary-runtime installation/startup/probes
 pass; a clean WSL release installation and independent EDA source rebuild are not
-claimed. Full `chipflow` elaboration, physical stages and verification adapters
+claimed. Full `chipauto` elaboration, physical stages and verification adapters
 remain unfinished.

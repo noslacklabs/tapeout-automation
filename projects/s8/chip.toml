@@ -30,6 +30,8 @@ active = "high"
 # The clock period (100 ns), input transition (2.5 ns), I/O delays (0.0 ns) and
 # output loads (30.0 pF) are legacy flow assumptions from flow/run_sta.sh:26-27,
 # flow/sta/sta.tcl:17-25, and environment_variables in reference/s8/dependencies.json.
+# Assumption: the outputs drive a typical microcontroller and, for SPI, the 23LC512 RAM, over short
+# traces.  20 ns is the RAM's longest clock edge, the strictest of the two.  No board design confirms it.
 [io]
 corners = ["min", "typ", "max"]
 inputs = [
@@ -40,12 +42,12 @@ inputs = [
     { port = "gpi[2]", min_ns = 0.0, max_ns = 0.0 }
 ]
 outputs = [
-    { port = "cs_n", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0 },
-    { port = "mosi", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0 },
-    { port = "sck", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0 },
-    { port = "gpo[0]", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0 },
-    { port = "gpo[1]", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0 },
-    { port = "gpo[2]", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0 }
+    { port = "cs_n", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0, receiver_max_transition_ns = 20.0 },
+    { port = "mosi", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0, receiver_max_transition_ns = 20.0 },
+    { port = "sck", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0, receiver_max_transition_ns = 20.0 },
+    { port = "gpo[0]", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0, receiver_max_transition_ns = 20.0 },
+    { port = "gpo[1]", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0, receiver_max_transition_ns = 20.0 },
+    { port = "gpo[2]", min_ns = 0.0, max_ns = 0.0, load_pf = 30.0, receiver_max_transition_ns = 20.0 }
 ]
 
 [pads]
@@ -78,5 +80,6 @@ timeout_seconds = 120
 required_checks = ["s8.behavior"]
 rtl_tests = [{ testbench = "tb/s8_smoke_tb.v", expected_passes = 4, instance = "s8_tb.dut" }]
 manual_items = [
+    "Output pads are judged against a 20 ns receiver edge limit and a 30 pF load, assumed for a typical microcontroller, a 23LC512 RAM and short traces. Check both against the real board.",
     "Clock period 100 ns, input transition 2.5 ns, I/O delays 0 ns, and output load 30 pF reflect unreviewed legacy flow assumptions from flow/run_sta.sh:26-27 and reference/s8/dependencies.json."
 ]

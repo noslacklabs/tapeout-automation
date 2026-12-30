@@ -1,7 +1,11 @@
 **
 !nix/
 !scripts/setup-open-toolchain.sh
-!tools/chipflow/
-tools/chipflow/build/
+!docker/runtime_store.py
+!tools/chipauto/
+tools/chipauto/tests/
+# The private SCL profile may lie in a working copy; it must never reach an image.
+tools/chipauto/chipauto/targets/scl_c1d/profile*.toml
+tools/chipauto/build/
 **/__pycache__/
 **/*.egg-info/

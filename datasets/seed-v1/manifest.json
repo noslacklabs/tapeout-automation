@@ -1,6 +1,6 @@
 {
-  "format": "chipflow.dataset/1",
-  "chipflow": "0.2.0.dev2",
+  "format": "chipauto.dataset/1",
+  "chipauto": "0.2.0.dev2",
   "examples": 24,
   "train": 14,
   "val": 10,

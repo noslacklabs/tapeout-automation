@@ -11,8 +11,8 @@ import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools/chipflow'))
-from chipflow.runner.execution import atomic_write_json, run_command, sha256_file
+sys.path.insert(0, str(ROOT / 'tools/chipauto'))
+from chipauto.runner.execution import atomic_write_json, run_command, sha256_file
 
 
 def read(path):

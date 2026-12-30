@@ -9,19 +9,19 @@ from pathlib import Path
 import shutil
 import sys
 
-# Add chipflow to path
+# Add ChipAuto to path
 repo_root = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(repo_root / "tools/chipflow"))
+sys.path.insert(0, str(repo_root / "tools/chipauto"))
 
-from chipflow.cli import snapshot_project, _validation_stages
-from chipflow.config import load_project
-from chipflow.runner.execution import atomic_write_json, execute_stages
-from chipflow.targets.scl_c1d.stages.assembly import assembly_stage
-from chipflow.targets.scl_c1d.stages.pnr import pnr_stage
-from chipflow.targets.scl_c1d.stages.synthesis import synthesis_stage
-from chipflow.targets.scl_c1d.stages.technology import technology_stage
-from chipflow.targets.scl_c1d.profile import load_profile
-from chipflow.toolchain import load_toolchain
+from chipauto.cli import snapshot_project, _validation_stages
+from chipauto.config import load_project
+from chipauto.runner.execution import atomic_write_json, execute_stages
+from chipauto.targets.scl_c1d.stages.assembly import assembly_stage
+from chipauto.targets.scl_c1d.stages.pnr import pnr_stage
+from chipauto.targets.scl_c1d.stages.synthesis import synthesis_stage
+from chipauto.targets.scl_c1d.stages.technology import technology_stage
+from chipauto.targets.scl_c1d.profile import load_profile
+from chipauto.toolchain import load_toolchain
 
 
 def main() -> int:

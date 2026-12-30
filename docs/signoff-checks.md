@@ -1,6 +1,6 @@
 # Shared signoff checks
 
-`chipflow.signoff` holds the parasitic and timing checks every target uses. A target hands over files; the
+`chipauto.signoff` holds the parasitic and timing checks every target uses. A target hands over files; the
 script, the parsing and the pass/fail rules are the same whichever flow made the layout.
 
 | Check | PASS needs | NOT RUN (exit 2) when |
@@ -13,38 +13,51 @@ script, the parsing and the pass/fail rules are the same whichever flow made the
 | `timing_limits` | 0 max-slew, max-capacitance and max-fanout violations in every corner | |
 | `sdf_min`, `sdf_typ`, `sdf_max` | SDF per corner kind with version and timescale, balanced, an `INSTANCE` for every cell that has signal inputs and outputs, and a nonzero `IOPATH` delay | SDF missing or malformed |
 
-Every timing message says which parasitics fed it. OpenSTA runs once per corner with
+Signoff requires one min, one typ and one max run in distinct directories, plus every extra corner the process names. Duplicate summary records,
+invalid counts, an incomplete run or an explicit tool error in a log give NOT RUN. The generated
+summary records the report inventory. Each reported path needs a startpoint, endpoint, matching
+path type and slack status. A violation that contradicts clean counters gives NOT RUN. A reported
+violating endpoint still fails timing when the displayed slack rounds to zero. OpenSTA summary
+slacks are in seconds and are displayed in nanoseconds. Only a fully unannotated output with
+no load can be exempt. A cell name alone cannot establish that exemption. An input alone on
+a net with no ports fails coverage.
+
+DEF and SPEF must identify the expected design. Unresolved name-map references in capacitor or
+resistor nodes and nonpositive or nonfinite unit scales give NOT RUN. Equivalent positive scale
+spellings have the same meaning. Blank lines and `//` comments may precede the SPEF header.
+
+Every timing message says which parasitics fed it. Core STA runs once per corner with
 `read_lef` (if the engine needs it), Liberty, the routed netlist, the project's SDC and SPEF
-(`chipflow/signoff/sta.py`). `python -I -m chipflow.signoff.runner plan.json` runs a plan as one stage command.
+(`chipauto/signoff/sta.py`). `python -I -m chipauto.signoff.runner plan.json` runs a plan as one stage command.
 
-## Per target
+## Corners per process
 
-| | LibreLane (IHP SG13G2) | SCL C1D |
-|---|---|---|
-| SPEF | LibreLane's OpenRCX `nom` SPEF | new `extraction` stage: OpenRCX with the kit's `rcx_rules` on the routed core |
-| Netlist / SDC | LibreLane's final netlist; chipflow's generated SDC | routed core netlist; the P&R stage's SDC |
-| Corners | fast 1.32 V −40 °C (min), typ 1.2 V 25 °C, slow 1.08 V 125 °C (max) | `core_min`, `core_typ`, `core_max` Liberty |
-| Engine | `sta` from the toolchain path (fingerprinted) | `openroad` from the toolchain, with tech and cell LEFs |
-| `parasitic_validation` | MANUAL: PDK rules, no independent correlation | FAIL by the profile's `[parasitics]` limitation `SCL-C1D-RCX-001` (the M1 reference: 0.1374 pF raw against a 26.915 pF estimate); timing is labelled diagnostic |
-| Extra | `timing_crosscheck`: chipflow's worst slacks against LibreLane's per corner, WARN if they differ by more than 10 ps | |
+| | IHP SG13G2 | sky130A | gf180mcuD |
+|---|---|---|---|
+| Library corners | fast 1.32 V −40 °C, typ 1.20 V 25 °C, slow 1.08 V 125 °C | ff 1.95 V −40 °C, tt 1.80 V 25 °C, ss 1.60 V 100 °C | ff 5.50 V −40 °C, tt 5.00 V 25 °C, ss 4.50 V 125 °C |
+| Extraction corners | nom (the PDK has one) | min, nom, max | min, nom, max |
+| STA runs | 3 | 9 (each library with each extraction) | 9 |
+| SDFs: min, typ, max | fast, typ, slow | ff+min, tt+nom, ss+max | ff+min, tt+nom, ss+max |
+
+All of them use LibreLane's OpenRCX SPEFs, its final netlist, the SDC ChipAuto wrote and the `sta` program from the
+toolchain file. `parasitic_validation` is MANUAL: the PDK's extraction rules have no independent correlation.
+`timing_crosscheck` compares ChipAuto's worst slacks with LibreLane's per corner and warns above 10 ps.
 
 ## Results (18 Dec 2026)
 
-- `counter-ihp`, real tools: exit 0. chipflow's STA gives setup slack 11.162 / 10.875 / 10.378 ns and hold slack
+- `counter-ihp`, real tools: exit 0. ChipAuto's STA gives setup slack 11.162 / 10.875 / 10.378 ns and hold slack
   0.224 / 0.457 / 0.864 ns (fast / typ / slow), equal to LibreLane's. 65 timed cells annotated in each SDF.
   An impossible 0.8 ns clock fails setup and hold (exit 1); removing the `en` constraint fails `timing_coverage`.
-- SCL: the `extraction` and `sta` stages are covered by unit tests with a scripted OpenSTA and the real profile,
-  but have **not run on the kit yet**. The S8 core-level STA is new evidence, not a reproduction of the
-  project-specific full-chip run that found the input hold failures.
+- Slacks on the other projects and processes: [acceptance results](acceptance.md#results-29-december-2026).
 
 ## Layer density (30 Dec 2026)
 
-`chipflow.signoff.density` measures how much of the area each layer covers in a finished GDS and compares it with
+`chipauto.signoff.density` measures how much of the area each layer covers in a finished GDS and compares it with
 the limits of the process, for `ihp-sg13g2`, `sky130A` and `gf180mcuD`. It is a separate command for now, not a
-stage of `chipflow build`, and needs the `klayout` Python package:
+stage of `chipauto build`, and needs the `klayout` Python package:
 
 ```bash
-python -m chipflow.signoff.density chip.gds --pdk ihp-sg13g2 --top uart_fifo --die-um 210 210
+python -m chipauto.signoff.density chip.gds --pdk ihp-sg13g2 --top uart_fifo --die-um 210 210
 ```
 
 | Scope | Outside a limit | Use it for |
@@ -54,17 +67,17 @@ python -m chipflow.signoff.density chip.gds --pdk ihp-sg13g2 --top uart_fifo --d
 
 A missing or cut-off file, a wrong top cell, no shapes or another die size is NOT RUN (exit 2).
 
-- chipflow does not add fill metal yet, so layouts it builds are expected to WARN: 12 of 16 IHP limits on both
+- ChipAuto does not add fill metal yet, so layouts it builds are expected to WARN: 12 of 16 IHP limits on both
   `uart-fifo` and `spi-regs`. Fill has to be added before a layout goes to a foundry.
 - On those two layouts the check gives the same flags and densities as IHP's own KLayout density deck, and it
-  agrees with all 12 of gf180mcu's own pass and fail test layouts (`CHIPFLOW_TEST_GF180_DENSITY` points the tests
+  agrees with all 12 of gf180mcu's own pass and fail test layouts (`CHIPAUTO_TEST_GF180_DENSITY` points the tests
   at them). The sky130 limits have only been tested on generated layouts.
 
 ## Simulation (19 Dec 2026)
 
-`chipflow.signoff.sim` runs Icarus Verilog for every target; `python -I -m chipflow.signoff.simrun plan.json`
+`chipauto.signoff.sim` runs Icarus Verilog for every target; `python -I -m chipauto.signoff.simrun plan.json`
 runs a plan as one stage command. Testbenches print one `PASS` line per check and declare `expected_passes`
-and the DUT `instance` in `chip.toml` (`[verification] rtl_tests` for SCL, `rtl_tests` for LibreLane).
+and the DUT `instance` in `chip.toml` (`[verification] rtl_tests`).
 
 | Check | PASS needs | NOT RUN (exit 2) when |
 |---|---|---|
@@ -73,13 +86,19 @@ and the DUT `instance` in `chip.toml` (`[verification] rtl_tests` for SCL, `rtl_
 | `sdf_annotation_probe` | no SDF errors or unmatched cells, and the probe sees a nonzero first-output delay in every SDF run where the plain run sees zero | probe line missing |
 
 Limits: Icarus ignores SDF `TIMINGCHECK` entries (counted and reported), so setup and hold stay with STA.
-OpenSTA writes early::late triples with no typical value, so the typ run uses the late value. Edge-sensitive
-`ifnone` paths in IHP cell models are removed in a recorded working copy, because Icarus rejects them.
-On SCL the routed run wraps the core in a stand-in pad shell (pad inversion from the profile), recorded as a
-signoff blocker, and uses the core-level SDFs from the `sta` stage.
+OpenSTA writes early::late triples with no typical value, so the typ run uses the late value. 
+What ChipAuto changes in recorded working copies so that Icarus applies the PDK's delays:
+
+- **Edge-sensitive `ifnone` paths**, which Icarus rejects, are dropped where the cell has a conditional path between the
+  same pins. Where it has none (gf180's XOR and adder cells) the path stays and only the keyword goes, which means
+  the same. Otherwise those cells would run without delay, and `sdf_annotation_probe` fails such a run.
+- **Repeated SDF paths.** OpenSTA writes an XOR's rising-input and falling-input delays as two entries for the same
+  pins, and Icarus keeps the last. Both get the largest late and the smallest early delay, so the simulation is never faster
+  than the STA.
+- **Models without a `timescale`** (gf180) get `1ns/1ps`. Icarus would read their delays as seconds.
 
 - `counter-ihp`, real tools: exit 0 with 24 required checks. Routed runs pass with and without delays; the probe
   sees 0 ps without SDF and 243 / 363 / 573 ps (min / typ / max).
-- S8: a smoke testbench (`projects/s8/tb/s8_smoke_tb.v`, SPI RAM model, LDI/ADI/XRI/OUT/JMP/HLT) passes 4/4 on
-  the RTL. The SCL stages have **not run on the kit yet**. S8 still exits 2 until its project checks
-  `s8.behavior` and `s8.sck_gate` get a stage, and exits 1 at best while `parasitic_validation` fails.
+- Routed runs need Icarus 13: version 12 has no `-ginterconnect`, so the stage reports NOT RUN with that message.
+- The routed netlist is simulated from a recorded copy with its internal vectors split into single wires, because
+  Icarus can miss the wire delay of a bit in a partly driven vector.

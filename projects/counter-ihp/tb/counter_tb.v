@@ -1,5 +1,5 @@
 // Self-checking test, run on the RTL and on the routed netlist with SDF delays.
-// Prints exactly one "PASS:" or "FAIL:" line per case; chipflow counts them
+// Prints exactly one "PASS:" or "FAIL:" line per case; ChipAuto counts them
 // against verification.rtl_tests.expected_passes. Outputs are sampled half a
 // cycle after the clock edge so the test holds with real cell delays, and the
 // DUT uses the default WIDTH (8, as in chip.toml) because a routed netlist has

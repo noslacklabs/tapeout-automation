@@ -1,5 +1,5 @@
 # Multi-file PWM on the SCL C1D 2x2 mm frame: the same three RTL files as projects/pwm-ihp.
-# Written by `chipflow init --rtl` and then reviewed: clock, reset and testbench are final; see manual_items.
+# Written by `chipauto init --rtl` and then reviewed: clock, reset and testbench are final; see manual_items.
 schema_version = 1
 
 [project]
@@ -66,5 +66,5 @@ required_checks = []
 rtl_tests = [{ testbench = "tb/pwm_tb.v", expected_passes = 4, instance = "pwm_tb.dut" }]
 manual_items = [
     "I/O delays of 0 ns and 30 pF output loads follow S8's unreviewed legacy assumptions; set them from the board.",
-    "Pad slots were assigned by chipflow init from the profile's qualified slots; check them against the package and board.",
+    "Pad slots were assigned by chipauto init from the profile's qualified slots; check them against the package and board.",
 ]

@@ -1,0 +1,47 @@
+# 8-bit counter on GlobalFoundries GF180MCU, option D, through the LibreLane target. Same RTL and testbench as projects/counter-ihp.
+schema_version = 1
+
+[project]
+name = "counter-gf180"
+top = "counter"
+sources = ["rtl/counter.v"]
+parameters = { WIDTH = 8 }
+
+[technology]
+id = "librelane"
+pdk = "gf180mcuD"
+scl = "gf180mcu_fd_sc_mcu7t5v0"
+mode = "development"
+
+[clock]
+port = "tick"
+period_ns = 20.0
+transition_ns = 0.15
+uncertainty_ns = 0.25
+
+[reset]
+port = "rst_n"
+kind = "synchronous"
+active = "low"
+
+[io]
+input_transition_ns = 0.2
+inputs = [
+    { port = "rst_n", min_ns = 1.0, max_ns = 4.0 },
+    { port = "en", min_ns = 1.0, max_ns = 4.0 },
+]
+outputs = [
+    { port = "count", width = 8, min_ns = 1.0, max_ns = 4.0, load_pf = 0.073 },
+    { port = "wrap", min_ns = 1.0, max_ns = 4.0, load_pf = 0.073 },
+]
+
+[floorplan]
+die_um = [120.0, 120.0]
+target_density_pct = 50.0
+
+[verification]
+rtl_tests = [{ testbench = "tb/counter_tb.v", expected_passes = 4, instance = "counter_tb.dut" }]
+
+[build]
+root = "builds"
+timeout_seconds = 3600.0

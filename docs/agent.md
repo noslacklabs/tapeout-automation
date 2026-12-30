@@ -1,4 +1,4 @@
-# Agents: `chipflow agent` and `chipflow mcp`
+# Agents: `chipauto agent` and `chipauto mcp`
 
 To design a new chip from a description with any AI agent, start with [AI agents](ai-agents.md). This page
 covers the fix loop and the server's guards.
@@ -12,14 +12,14 @@ edit the original project, and both keep one line between what an agent may chan
 | LibreLane tuning (`[librelane]`, the same allowed prefixes as any project) | `[verification]` and every testbench file |
 | the floorplan size, when allowed | the project's name and top module |
 
-A change to the right-hand column is a different chip, so it is a human decision: `chipflow mcp` refuses it
+A change to the right-hand column is a different chip, so it is a human decision: `chipauto mcp` refuses it
 unless started with `--allow-spec-changes`, and the rule policy never makes one.
 
-## `chipflow agent`: the built-in retry loop
+## `chipauto agent`: the built-in retry loop
 
 ```bash
-chipflow agent projects/pwm-ihp --out agent-runs --max-attempts 5
-chipflow agent projects/pwm-ihp --out agent-runs --allow-floorplan
+chipauto agent projects/pwm-ihp --out agent-runs --max-attempts 5
+chipauto agent projects/pwm-ihp --out agent-runs --allow-floorplan
 ```
 
 It builds the project, reads the result and applies one rule, then builds again, until every required check passes,
@@ -39,21 +39,21 @@ Exit code: 0 when it ends with every required check passing, otherwise the best 
 of the best attempt against the original; copy the change in yourself if you want it. The rules cover the LibreLane
 target; for `scl_c1d` they only stop with the right handoff.
 
-## `chipflow mcp`: let an AI client drive it
+## `chipauto mcp`: let an AI client drive it
 
 A [Model Context Protocol](https://modelcontextprotocol.io) server over stdio. Point an MCP client at it:
 
 ```bash
-chipflow mcp --root . --log agent-runs/mcp-log.jsonl
+chipauto mcp --root . --log agent-runs/mcp-log.jsonl
 ```
 
-For example, in a client that takes a command line, register the command `chipflow mcp --root /path/to/repo`
-with `CHIPFLOW_TOOLCHAIN` set in its environment (the Docker image and `env.sh` already set it).
+For example, in a client that takes a command line, register the command `chipauto mcp --root /path/to/repo`
+with `CHIPAUTO_TOOLCHAIN` set in its environment (the Docker image and `env.sh` already set it).
 
 | Tool | Does |
 |---|---|
 | `list_projects`, `describe_project` | find projects; show target, files and the specification |
-| `build` | run `chipflow build`; return exit code, failed checks with messages, timing per corner, size, tool error codes |
+| `build` | run `chipauto build`; return exit code, failed checks with messages, timing per corner, size, tool error codes |
 | `report`, `read_file` | the full report; any evidence file or source under the root |
 | `new_attempt`, `write_file`, `diff` | copy a project, change `chip.toml`, `pads.toml`, `rtl/*` (and `tb/*` only with `--allow-spec-changes`), see the change |
 | `suggest` | what the rule policy would do next, or why it would stop |
@@ -64,16 +64,16 @@ It also offers the prompt `design_chip`. Setup for each app: [AI agents](ai-agen
 
 Guards the server enforces, whatever the client asks: reads stay under `--root`; writes go only to attempts this
 server made, or to `rtl/` and `tb/` of a draft made by `create_project`; a write that changes the specification or
-a testbench of an attempt is undone and refused; the only command it runs is `chipflow build`.
+a testbench of an attempt is undone and refused; the only command it runs is `chipauto build`.
 
 ## The run log
 
-Both write JSON Lines, one record per step (`chipflow.agent.log/1`): `session` (project, settings, specification, file hashes),
+Both write JSON Lines, one record per step (`chipauto.agent.log/1`): `session` (project, settings, specification, file hashes),
 `attempt` (who chose the change, the rule and its reason, the edits, the diff, and the result summary: exit code,
 failed checks, timing per corner, size, tool error codes), `decision` (next action or stop, with the reason), `tool`
 (each MCP call) and `end`. Records hold diffs and summaries, never PDK data or run trees, so logs can be shared.
 Each attempt record pairs a state (the previous result and the implementation settings) with an action (the change)
-and its outcome; `chipflow dataset export` turns that into training data ([fine-tuning data](dataset.md)).
+and its outcome; `chipauto dataset export` turns that into training data ([fine-tuning data](dataset.md)).
 
 ## Results (19 December 2026, cloud Linux, the Part 5 toolchain)
 

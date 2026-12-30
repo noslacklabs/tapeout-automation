@@ -20,15 +20,15 @@ import shutil
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "tools/chipflow"))
-from chipflow.config import load_project
-from chipflow.runner.execution import atomic_write_json, execute_stages, sha256_file
-from chipflow.runner.results import Artifact, StageResult, StageStatus
-from chipflow.targets.scl_c1d.stages.drc import drc_stage
-from chipflow.targets.scl_c1d.stages.lvs import lvs_stage
-from chipflow.targets.scl_c1d.stages.presubmit import presubmit_stage
-from chipflow.targets.scl_c1d.profile import load_profile
-from chipflow.toolchain import load_toolchain
+sys.path.insert(0, str(ROOT / "tools/chipauto"))
+from chipauto.config import load_project
+from chipauto.runner.execution import atomic_write_json, execute_stages, sha256_file
+from chipauto.runner.results import Artifact, StageResult, StageStatus
+from chipauto.targets.scl_c1d.stages.drc import drc_stage
+from chipauto.targets.scl_c1d.stages.lvs import lvs_stage
+from chipauto.targets.scl_c1d.stages.presubmit import presubmit_stage
+from chipauto.targets.scl_c1d.profile import load_profile
+from chipauto.toolchain import load_toolchain
 
 # name: (layout, schematic or None for the build's own, adapter, expected check status, failure kind)
 CASES = {

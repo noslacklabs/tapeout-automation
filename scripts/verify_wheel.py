@@ -21,7 +21,7 @@ def main() -> int:
     if args.wheel is not None:
         wheel = args.wheel.resolve()
     else:
-        wheel, = (root / 'dist').glob('chipflow-*.whl')
+        wheel, = (root / 'dist').glob('chipauto-*.whl')
     directory = root / 'work' / ('installed-wheel-' + uuid.uuid4().hex[:10])
     directory.mkdir(parents=True)
     venv = directory / 'venv'
@@ -41,18 +41,18 @@ def main() -> int:
     python = venv / 'bin/python'
     if code == 0:
         # Reuse only pre-existing EDA dependencies, after this venv's own packages.
-        # The assertion below ensures chipflow itself comes from the installed wheel.
+        # The assertion below ensures ChipAuto itself comes from the installed wheel.
         dependency_site = Path(sys.prefix) / f'lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages'
         site_dir = venv / f'lib/python{sys.version_info.major}.{sys.version_info.minor}/site-packages'
         (site_dir / 'reference-eda-dependencies.pth').write_text(str(dependency_site) + '\n', encoding='utf-8')
         code = run('install', [str(python), '-m', 'pip', 'install', '--no-index', '--no-deps', '--disable-pip-version-check', str(wheel)])
     if code == 0:
-        expression = 'import chipflow; from pathlib import Path; p=Path(chipflow.__file__).resolve(); print(p); assert p.is_relative_to(Path(' + repr(str(venv)) + '))'
+        expression = 'import chipauto; from pathlib import Path; p=Path(chipauto.__file__).resolve(); print(p); assert p.is_relative_to(Path(' + repr(str(venv)) + '))'
         code = run('import-location', [str(python), '-I', '-c', expression])
     if code == 0:
-        code = run('tests', [str(python), '-I', '-m', 'unittest', 'discover', '-s', str(root / 'tools/chipflow/tests'), '-v'])
+        code = run('tests', [str(python), '-I', '-m', 'unittest', 'discover', '-s', str(root / 'tools/chipauto/tests'), '-v'])
     if code == 0:
-        code = run('doctor-probe', [str(venv / 'bin/chipflow'), 'doctor', '--toolchain', str(root / 'toolchains/local.wsl.toml'),
+        code = run('doctor-probe', [str(venv / 'bin/chipauto'), 'doctor', '--toolchain', str(root / 'toolchains/local.wsl.toml'),
                                   '--run-root', str(directory / 'probe path \u00b5'), '--probe'])
     report = dict(schema_version=1, captured_at=datetime.now(timezone.utc).isoformat(),
                   wheel=str(wheel), wheel_sha256=hashlib.sha256(wheel.read_bytes()).hexdigest(), records=records,

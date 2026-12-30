@@ -10,9 +10,9 @@ needs a validated precondition explanation and evidence.
 
 | Code | Meaning |
 |---|---|
-| 0 | All profile/project required checks passed, required artifacts exist in the result inventory, no executed check failed, and execution is complete |
-| 1 | A positively detected design/check failure with otherwise complete required evidence; the known raw extraction defect stays here when reproduced |
-| 2 | Configuration/infrastructure/tool failure or missing, malformed, duplicate or incomplete required evidence; takes precedence over code 1 |
+| 0 | All profile/project required checks passed, required artifacts exist in the result inventory with consistent SHA-256 hashes, no executed check failed, and execution is complete |
+| 1 | A positively detected design/check failure with otherwise complete required evidence and valid `failed_ancestors` provenance; downstream stages blocked by that design failure may leave their required checks `NOT RUN` and their required artifacts absent (with `complete: false`) |
+| 2 | Configuration/infrastructure/tool failure or missing, malformed, duplicate, contradictory or incomplete required evidence (including invalid `failed_ancestors` or conflicting artifact hashes); takes precedence over code 1 |
 | 130 | Cancellation, with incomplete work and preserved evidence |
 
 The profile minimum includes configuration, toolchain, elaboration, mapped
@@ -44,11 +44,13 @@ alter a check or the build exit code.
   descendants and continues independent work. Output existence/nonzero size is
   the base requirement; verification adapters must supply positive content checks.
 
-The current executor conservatively blocks all failed dependencies. Explicit
-diagnostic extraction continuation, failed-ancestor propagation into diagnostic
-timing, and automated check-specific adapters are future work. It does not treat
-an unvalidated raw artifact as permission to continue. CLI runs write an incomplete
-result immediately, then atomically replace it on completion or cancellation.
+`execute_stages` blocks descendants of failed stages by default. Stages that
+declare `diagnostic_inputs` (such as `routed_tests` and project checks that
+read `sta` outputs) may still run on verified recorded artifacts of a `design`
+failure and propagate `failed_ancestors` into the result; infrastructure and
+configuration failures still block. Automated stage adapters exist for the
+supported targets. CLI runs write an incomplete result immediately, then
+atomically replace it on completion or cancellation.
 
 Environment doctor/probe results use separate `kind` values and cannot substitute
 for the full-build result. Only `validate --structure-only` limits success to the

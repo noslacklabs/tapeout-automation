@@ -3,7 +3,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 *.egg-info/
-tools/chipflow/build/
+tools/chipauto/build/
 work/
 dist/
 .venv/
@@ -33,7 +33,9 @@ projects/s8/rtl/
 tools/presubmit-check/
 reference/milestone1/flow-report.md
 # SCL kit values and records made from the kit; local copies only. See docs/scl-target.md.
-tools/chipflow/chipflow/targets/scl_c1d/profile-*.toml
+tools/chipauto/chipauto/targets/scl_c1d/profile-*.toml
+# The same files at the path before the rename to ChipAuto; a working copy may still hold them.
+tools/chipflow/chipflow/targets/scl_c1d/profile*.toml
 reference/milestone1/baseline.json
 reference/milestone1/limitations.json
 reference/milestone1/artifact-manifest.json

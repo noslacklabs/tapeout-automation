@@ -1,7 +1,7 @@
 # S8 downstream verification
 
 Run the existing S8 verification suite against the artifacts of a completed
-`chipflow` physical build. This project-specific runner preserves the immutable
+`chipauto` physical build. This project-specific runner preserves the immutable
 Milestone 1 source snapshot and PDK. It does not implement the reusable
 Milestone 4 verification adapters.
 
@@ -16,10 +16,10 @@ Use the configured WSL toolchain and the existing EDA Python environment:
 ```
 
 `--output` must be new. Inputs are verified before staging. The runner creates
-a short `/tmp/chipflow-s8-check-*` symlink to its durable output directory so
+a short `/tmp/chipauto-s8-check-*` symlink to its durable output directory so
 Verilog filename fields remain within their 128-byte capacity. It never
 overrides the operating system's home directory. Private Python helper copies
-use `CHIPFLOW_RUNTIME_ROOT`; the RAM helper preserves the short alias. Source
+use `CHIPAUTO_RUNTIME_ROOT`; the RAM helper preserves the short alias. Source
 transformations and hashes are recorded.
 
 The phases are `prepare`, `layout`, `timing`, `regressions`, and `collect`.

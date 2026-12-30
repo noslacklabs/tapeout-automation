@@ -1,5 +1,5 @@
 {
-  "chipflow_agent": {
+  "chipauto_agent": {
     "file_name": "train.jsonl",
     "formatting": "sharegpt",
     "columns": {
@@ -13,7 +13,7 @@
       "system_tag": "system"
     }
   },
-  "chipflow_agent_val": {
+  "chipauto_agent_val": {
     "file_name": "val.jsonl",
     "formatting": "sharegpt",
     "columns": {

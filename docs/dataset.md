@@ -1,14 +1,14 @@
 # Fine-tuning data from agent runs
 
-`chipflow dataset export` turns the run logs that `chipflow agent` writes ([agents](agent.md)) into training data
+`chipauto dataset export` turns the run logs that `chipauto agent` writes ([agents](agent.md)) into training data
 for a LoRA fine-tune of a small open-weight model (7-8B, for example Qwen2.5-Coder-7B-Instruct or Qwen3-8B), and
-`chipflow dataset score` measures a trained model against it. Nothing here calls a model, rents a GPU or uploads
+`chipauto dataset score` measures a trained model against it. Nothing here calls a model, rents a GPU or uploads
 anything.
 
 ```bash
 python3 scripts/seed_runs.py --out seed --jobs 2              # agent runs on planted problems (open PDK only)
-chipflow dataset export seed/logs/*.jsonl --out seed/dataset
-chipflow dataset score seed/dataset/val.jsonl --predictions predictions.jsonl
+chipauto dataset export seed/logs/*.jsonl --out seed/dataset
+chipauto dataset score seed/dataset/val.jsonl --predictions predictions.jsonl
 ```
 
 ## What one example is
@@ -18,7 +18,7 @@ result, and answers with one JSON object: a change to the implementation or a re
 
 ```json
 {"messages": [
-  {"role": "system", "content": "You are the implementation agent for chipflow ... Reply with exactly one JSON object ..."},
+  {"role": "system", "content": "You are the implementation agent for chipauto ... Reply with exactly one JSON object ..."},
   {"role": "user", "content": "{\"attempt\": 1, \"specification\": {\"clock\": {\"period_ns\": 9.0, ...}, ...},
                                \"implementation\": {...}, \"earlier_changes\": [], \"result\": {\"exit_code\": 1,
                                \"failed\": [{\"check\": \"timing_setup\", ...}], \"timing_ns\": [...]}}"},
@@ -50,7 +50,7 @@ once. Whole sessions go to one side of the train/validation split, so a path is 
 
 Made with `scripts/seed_runs.py`: 14 copies of `counter-ihp` and `pwm-ihp` on the open IHP PDK with planted
 problems (die too small with and without `--allow-floorplan`, clocks at 0.8, 8.6, 9.0, 9.4 and 9.8 ns, three RTL
-bugs, one clean copy), each run through `chipflow agent` on chipflow 0.2.0.dev2.
+bugs, one clean copy), each run through `chipauto agent` on ChipAuto 0.2.0.dev2.
 
 | | |
 |---|---|
@@ -76,7 +76,7 @@ self-checking testbench that passes every required check on IHP. `scripts/seed_r
 variant through the guided flow and plants one problem: die too small (45% and 60% of the baseline side with
 `--allow-floorplan`, 55% without, 75% to land just above), clocks at 60%, 88%, 95% and 110% of the baseline path,
 large clock uncertainty with zero input hold delay, 92% placement density, two RTL bugs, and a clean copy. Run on
-chipflow 0.2.0.dev3 and later, 19 December 2026.
+ChipAuto 0.2.0.dev3 and later, 19 December 2026.
 
 | | |
 |---|---|
@@ -96,14 +96,14 @@ What the runs showed, which the data now carries:
 - **Routing and antenna rules never fired**: these designs route cleanly even at 92% density (which instead stops
   placement, `DPL-0038` or `GPL-0301`, and grows the die).
 
-The first builds of these designs also found a chipflow bug, fixed before the runs: OpenSTA writes SDF
+The first builds of these designs also found a ChipAuto bug, fixed before the runs: OpenSTA writes SDF
 conditions Icarus rejects, so gate-level timing simulation failed on seven of the eight designs.
 
 **Limits.** Still small for a LoRA, and lopsided: die growth and stops make up most of it, while setup, hold and
 routing changes are rare or absent, because the designs are small and the rules rarely succeed there. The labels
 remain the rule policy's choices. It is enough to check that a fine-tuned model learns the format and the easy
 decisions; teaching better decisions than the rules needs sessions where people or a stronger model made the
-changes, which `chipflow agent --model-url` now logs in the same format.
+changes, which `chipauto agent --model-url` now logs in the same format.
 
 ## Training recipe (not run yet)
 
@@ -121,7 +121,7 @@ effective batch of 16 are starting points, not tuned values. For Qwen3, turn thi
 
 ## Scoring a model
 
-`chipflow dataset score` reads JSONL rows of `{"id": <metadata.id>, "output": <the model's reply>}` and reports:
+`chipauto dataset score` reads JSONL rows of `{"id": <metadata.id>, "output": <the model's reply>}` and reports:
 
 | Field | Meaning |
 |---|---|
@@ -131,4 +131,4 @@ effective batch of 16 are starting points, not tuned values. For Qwen3, turn thi
 | `by_kind` | `decision` for changes and stops separately |
 
 Because the labels come from the rules, this measures agreement with the rules. Whether a model's change makes the
-build pass is a separate test: apply its edits to an attempt copy and build it, which `chipflow mcp` already allows.
+build pass is a separate test: apply its edits to an attempt copy and build it, which `chipauto mcp` already allows.

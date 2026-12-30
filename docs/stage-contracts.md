@@ -117,8 +117,9 @@ flowchart TD
   X --> V[raw extraction plausibility]
   E --> R[RTL tests]
   P --> G[routed functional tests]
-  L --> C[chip wrapper and constraints]
-  C --> STA[complete STA and SDF]
+  P --> STA[core STA and SDF]
+  STA --> C[chip wrapper and board constraints]
+  C --> CS[chip STA and wire bounds]
   X --> STA
   STA --> SD[SDF tests and annotation probe]
   G --> SD
@@ -155,7 +156,8 @@ defined here; the current foundation executor conservatively blocks all failures
 | Parasitic artifact/units/coverage | Raw SPEF and exact routed connectivity/units | Parsed network, units, net/pin coverage, positivity/finite-value and reconciliation report | Correct declared capacitance/resistance units; complete required nets/pins; no unmatched data silently accepted; valid values/top; invalid artifact blocks all timing consumers |
 | Parasitic plausibility | Valid raw extraction plus independently identified comparison evidence | Raw totals/distributions and comparison/check row | Preserve actual FAIL for the known model defect with input hashes; a total-cap estimate does not validate electrical accuracy; unknown new defect cannot be exempted |
 | Optional estimated parasitics | Valid routed DEF/connectivity, declared LEF/geometry model and estimate policy | Distinct estimate file and transform/comparison manifest | Explicit diagnostic request, complete matched coverage, documented approximations; retain raw artifact and failed-ancestor provenance; never replace raw-validation status |
-| Chip STA | Wrapper/routed design, pad/core libraries, selected parasitic artifact, one resolved constraint source and all corners | Complete min/typ/max coverage/setup/hold/limit reports and matching SDF | Every retained sequential clock pin clocked; every expected path group and min/max I/O/load covered; exceptions nonempty; no unexplained unconstrained endpoints; setup/hold/slew/cap/fanout/pulse limits checked; missing corner/section fails |
+| Core STA | Routed core, routed and implementation constraints, extraction and corner libraries | Core coverage, setup, hold, limits, parasitic selection and matching SDF | Check constraint consistency and every corner. Keep the extraction verdict when timing uses an estimate. |
+| SCL chip STA | Verified routed netlist and DEF, floorplan, technology and cell LEFs, core and pad libraries, selected and raw SPEF, parasitic record and board constraints | Three baseline and twelve wire-bound reports under `chip_sta`, with no additional SDF | Check pad and timing coverage, setup, hold, internal limits, board slew and wire sensitivity per [signoff checks](signoff-checks.md). A core design failure permits diagnostic timing. Infrastructure failure blocks it. |
 | RTL functional | Frozen elaborated RTL, test adapter/data/oracle, expected case IDs/seeds | Structured per-case results and full logs | Expected nonzero tests ran; no failure/error/unexplained skip; compare independent expected outputs; a runner exit alone cannot pass |
 | Routed functional | Exact routed design/wrapper/pad/core models, tests and startup policy | Case results, model-variant and source hashes, logs | Same explicit expectations; model stand-ins/overrides visible; zero-delay mode cannot qualify SDF |
 | SDF functional/annotation | STA-matched models/hierarchy/SDF at requested corners, specify support, tests and startup variant | Per-corner results, annotation diagnostics/coverage, nonzero-delay probe | Correct instance paths/cell types/units/timescale/corner; actual nonzero known delay matches; no missing/ignored annotation or missing tests; simulation does not replace STA setup/hold |

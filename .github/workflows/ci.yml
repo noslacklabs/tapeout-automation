@@ -1,4 +1,4 @@
-# Unit tests on every supported Python, then a real build of the public counter with the pinned
+# Unit tests on every supported Python, then real builds on each open process with the pinned
 # open toolchain. SCL tests need the confidential kit and skip themselves; nothing here uses it.
 name: CI
 
@@ -29,7 +29,7 @@ jobs:
             python: "3.12"
     defaults:
       run:
-        working-directory: tools/chipflow
+        working-directory: tools/chipauto
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -49,45 +49,50 @@ jobs:
           python-version: "3.11"
       - name: Build the wheel and install it into a fresh environment
         run: |
-          python -m pip wheel --no-deps -w dist tools/chipflow
+          python -m pip wheel --no-deps -w dist tools/chipauto
           python -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/python" -m pip install --no-index --no-deps dist/chipflow-*.whl
-          "$RUNNER_TEMP/venv/bin/chipflow" --version
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --no-index --no-deps dist/chipauto-*.whl
+          "$RUNNER_TEMP/venv/bin/chipauto" --version
       - name: Run the tests against the installed package, not the source tree
-        working-directory: tools/chipflow/tests
+        working-directory: tools/chipauto/tests
         run: |
-          "$RUNNER_TEMP/venv/bin/python" -c "import chipflow; assert 'site-packages' in chipflow.__file__, chipflow.__file__"
+          "$RUNNER_TEMP/venv/bin/python" -c "import chipauto; assert 'site-packages' in chipauto.__file__, chipauto.__file__"
           "$RUNNER_TEMP/venv/bin/python" -m unittest discover -s . -t .
 
   counter:
-    name: Acceptance builds with the pinned open toolchain
+    name: Acceptance builds (${{ matrix.pdk }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        pdk: [ihp-sg13g2, sky130A, gf180mcuD]
     env:
-      PREFIX: ${{ github.workspace }}/../chipflow-open
+      PREFIX: ${{ github.workspace }}/../chipauto-open
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c  # v32.1.1
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
-      - name: Install tools, LibreLane, the IHP PDK and the toolchain file
-        run: scripts/setup-open-toolchain.sh "$PREFIX"
+      - name: Install tools, LibreLane, the PDK and the toolchain file
+        run: scripts/setup-open-toolchain.sh "$PREFIX" ${{ matrix.pdk }}
       - name: Unit tests with real Yosys and Icarus
-        working-directory: tools/chipflow
+        if: matrix.pdk == 'ihp-sg13g2'
+        working-directory: tools/chipauto
         run: |
           # The venv's klayout wheel loads libstdc++ from the pinned runtime libraries, as the flow does.
           LD_LIBRARY_PATH="$PREFIX/runtime-libs/lib" \
-          CHIPFLOW_TEST_IVERILOG_BIN="$PREFIX/tools/bin" CHIPFLOW_TEST_YOSYS="$PREFIX/tools/bin/yosys" \
+          CHIPAUTO_TEST_IVERILOG_BIN="$PREFIX/tools/bin" CHIPAUTO_TEST_YOSYS="$PREFIX/tools/bin/yosys" \
             "$PREFIX/venv/bin/python" -m unittest discover -s tests
-      - name: Acceptance builds (counter and PWM must exit 0; planted defects must exit 1)
+      - name: Acceptance builds (counter and PWM must exit 0; planted logic, clock and layout defects must be caught)
         run: |
           . "$PREFIX/env.sh"
-          python3 scripts/acceptance.py --out acceptance
+          python3 scripts/acceptance.py --pdk ${{ matrix.pdk }} --out acceptance
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
-          name: acceptance-reports
+          name: acceptance-reports-${{ matrix.pdk }}
           path: |
             acceptance/*.html
             acceptance/summary.md

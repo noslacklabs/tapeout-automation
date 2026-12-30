@@ -1,4 +1,4 @@
-# LoRA fine-tune of Qwen2.5-Coder-7B-Instruct on the chipflow agent dataset, with LLaMA-Factory.
+# LoRA fine-tune of Qwen2.5-Coder-7B-Instruct on the chipauto agent dataset, with LLaMA-Factory.
 # NOT RUN YET: written for one 24 GB GPU (QLoRA, 4-bit). Run from the repository root:
 #   llamafactory-cli train training/llamafactory-qwen2.5-coder-7b-lora.yaml
 # For Qwen3-8B set model_name_or_path: Qwen/Qwen3-8B and template: qwen3.
@@ -18,16 +18,16 @@ lora_rank: 16
 lora_alpha: 32
 lora_dropout: 0.05
 
-### dataset (written by: chipflow dataset export LOGS... --out datasets/seed-v2)
+### dataset (written by: chipauto dataset export LOGS... --out datasets/seed-v2)
 dataset_dir: datasets/seed-v2
-dataset: chipflow_agent
-eval_dataset: chipflow_agent_val
+dataset: chipauto_agent
+eval_dataset: chipauto_agent_val
 template: qwen
 cutoff_len: 4096
 overwrite_cache: true
 
 ### output
-output_dir: training/out/qwen2.5-coder-7b-chipflow-lora
+output_dir: training/out/qwen2.5-coder-7b-chipauto-lora
 logging_steps: 5
 save_strategy: epoch
 report_to: none

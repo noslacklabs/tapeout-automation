@@ -1,4 +1,4 @@
-# 4-bit counter on the SCL C1D 2x2 mm frame, written by `chipflow init --target scl_c1d` (the starter design).
+# 4-bit counter on the SCL C1D 2x2 mm frame, written by `chipauto init --target scl_c1d` (the starter design).
 # Clock, reset and testbench are final; see manual_items.
 schema_version = 1
 
@@ -66,5 +66,5 @@ required_checks = []
 rtl_tests = [{ testbench = "tb/counter_tb.v", expected_passes = 4, instance = "counter_tb.dut" }]
 manual_items = [
     "I/O delays of 0 ns and 30 pF output loads follow S8's unreviewed legacy assumptions; set them from the board.",
-    "Pad slots were assigned by chipflow init from the profile's qualified slots; check them against the package and board.",
+    "Pad slots were assigned by chipauto init from the profile's qualified slots; check them against the package and board.",
 ]

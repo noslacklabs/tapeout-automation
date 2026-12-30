@@ -12,8 +12,8 @@ import sys
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'tools/chipflow'))
-from chipflow.runner.execution import atomic_write_json, sha256_file
+sys.path.insert(0, str(ROOT / 'tools/chipauto'))
+from chipauto.runner.execution import atomic_write_json, sha256_file
 
 
 def read(path: Path):
@@ -275,7 +275,7 @@ def collect(state_path: Path) -> dict:
                   qualification='PASS' if not errors else 'FAIL', qualification_exit=0 if not errors else 2,
                   reference_design_result='INCOMPLETE' if errors else 'FAIL', reference_design_exit=2 if errors else 1,
                   raw_extraction='FAIL' if 'raw_extraction' in evidence else 'NOT RUN', signoff_ready=False,
-                  chipflow_physical_adapter_qualification='NOT RUN', final_silicon_source_freeze='NOT RUN')
+                  chipauto_physical_adapter_qualification='NOT RUN', final_silicon_source_freeze='NOT RUN')
     previous = run / 'reference-validation.json'
     if previous.is_file():
         archived = run / ('reference-validation-attempt-' + sha256_file(previous)[:12] + '.json')

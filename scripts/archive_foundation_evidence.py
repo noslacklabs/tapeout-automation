@@ -60,11 +60,11 @@ def main() -> None:
         shutil.copyfile(source, target / name)
         copied.append({'path': name, 'sha256': digest(target / name)})
     source_hashes = []
-    for base in (root / 'tools/chipflow/chipflow', root / 'tools/chipflow/tests', root / 'scripts'):
+    for base in (root / 'tools/chipauto/chipauto', root / 'tools/chipauto/tests', root / 'scripts'):
         for path in sorted(base.rglob('*')):
             if path.is_file() and '__pycache__' not in path.parts:
                 source_hashes.append({'path': str(path.relative_to(root)), 'sha256': digest(path)})
-    source_hashes.append({'path': 'tools/chipflow/pyproject.toml', 'sha256': digest(root / 'tools/chipflow/pyproject.toml')})
+    source_hashes.append({'path': 'tools/chipauto/pyproject.toml', 'sha256': digest(root / 'tools/chipauto/pyproject.toml')})
     (target / 'source-files.json').write_text(json.dumps(source_hashes, indent=2) + '\n', encoding='utf-8')
     report = dict(schema_version=1, captured_at=datetime.now(timezone.utc).isoformat(),
         kind='foundation-increment-verification', engine_version='0.1.0.dev1',
