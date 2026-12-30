@@ -170,6 +170,79 @@ class IhpScriptTest(unittest.TestCase):
         self.assertLessEqual(max(added.right, added.top), 94.0)
 
 
+@unittest.skipIf(kdb is None, "the klayout package is not installed")
+class OtherProcessTest(unittest.TestCase):
+    """sky130A and gf180mcuD: legal fill, planted errors, and the script that fills short layers."""
+    # process: layer, neighbour layer, size of a legal square, and its spacing
+    CASES = {"sky130A": ("met1", (76, 20), 1.0, 0.2), "gf180mcuD": ("Metal2", (34, 0), 2.0, 1.2)}
+
+    def test_bars_are_legal(self):
+        for pdk, (name, beside, _, gap) in self.CASES.items():
+            rule = fill.RULES[pdk][name]
+            for seed in range(4):
+                with self.subTest(pdk, seed=seed):
+                    layout, top = layout_with([(rule.drawn[0], wires(seed)), (beside, [(40, 40, 55, 50)])])
+                    bars = fill.bars(kdb, layout, top, rule, top.bbox(), gap)
+                    self.assertGreater(bars.count(), 50)
+                    top.shapes(layout.layer(*rule.fill)).insert(bars)
+                    self.assertEqual(fill._illegal(kdb, layout, rule, bars), [])
+                    if rule.minimum == rule.maximum:
+                        self.assertEqual({(p.bbox().width(), p.bbox().height()) for p in bars.each()}, {(2000, 2000)})
+
+    def test_squares_of_one_size_are_packed(self):
+        layout, top = layout_with([])
+        bars = fill.bars(kdb, layout, top, fill.RULES["gf180mcuD"]["Metal2"], top.bbox(), 1.2)
+        self.assertGreater(bars.area() / top.bbox().area(), 0.36)          # at most (2.0 / 3.2)^2 = 39 percent
+
+    def test_planted_errors_are_found(self):
+        for pdk, (name, beside, size, gap) in self.CASES.items():
+            rule = fill.RULES[pdk][name]
+            drawn = [(rule.drawn[0], [(10, 10, 12, 60)]), (beside, [(50, 10, 52, 60)])]
+            away = dict(rule.others)[beside]
+            small, wide = rule.minimum - 0.05, rule.maximum + 0.05
+            for what, boxes, words in (
+                    ("legal", [(20, 20, 20 + size, 20 + size), (20 + size + gap, 20, 20 + 2 * size + gap, 20 + size)], None),
+                    ("narrow", [(20, 20, 20 + small, 20 + size)], "narrower"),
+                    ("long", [(20, 20, 20 + wide, 20 + size)], "longer"),
+                    ("fill to fill", [(20, 20, 20 + size, 20 + size), (20 + size + rule.space - 0.05, 20, 25 + size, 20 + size)], "to other fill"),
+                    ("near a wire", [(12 + rule.distance - 0.05, 20, 12 + rule.distance + size, 20 + size)], "to drawn shapes"),
+                    ("on a wire", [(11, 20, 11 + size, 20 + size)], "on drawn shapes"),
+                    ("near another layer", [(52 + away - 0.05, 20, 52 + away + size, 20 + size)], f"to layer {beside[0]}/{beside[1]}"),
+                    ("on another layer", [(50.1, 20, 50.1 + size, 20 + size)], f"to layer {beside[0]}/{beside[1]}")):
+                with self.subTest(pdk, what=what), tempfile.TemporaryDirectory() as tmp:
+                    files = Path(tmp) / "before.gds", Path(tmp) / "after.gds"
+                    for path, shapes in zip(files, (drawn, [*drawn, (rule.fill, boxes)])):
+                        layout_with(shapes)[0].write(str(path))
+                    problems = "; ".join(fill.compare(*files, pdk, "chip")[0])
+                    if words:
+                        self.assertIn(words, problems)
+                    else:
+                        self.assertEqual(problems, "")
+
+    def test_a_short_layer_is_refilled_and_the_better_fill_stays(self):
+        script = importlib.import_module("chipauto.targets.librelane.fill_pdk")
+        everywhere = [((n, 98), [(0, 0, 100, 100)]) for n in (68, 69)]     # leaves chipauto no room
+        # The PDK's squares, um, on a 10 um pitch.
+        for share, blocked, own in ((0.5, [], True), (7.0, [], False), (0.5, everywhere, False)):
+            with self.subTest(share=share, blocked=bool(blocked)):
+                layout, top = layout_with([((68, 20), wires(3)), ((69, 20), wires(4)), *blocked])
+                old = {c.cell_index() for c in layout.each_cell()}
+                cell = layout.create_cell("PDK_FILL")
+                for pair in ((68, 99), (69, 99), (70, 99)):
+                    cell.shapes(layout.layer(*pair)).insert(kdb.DBox(0, 0, share, share))
+                top.insert(kdb.CellInstArray(cell.cell_index(), kdb.Trans(2000, 2000), kdb.Vector(10000, 0), kdb.Vector(0, 10000), 9, 9))
+                lines = {line.split(":")[0]: line for line in script.run(layout, "sky130A", old)}
+                self.assertEqual(["chipauto" in lines[n] for n in ("met1", "met2", "met3")], [own, own, False])
+                self.assertFalse(cell.shapes(layout.layer(70, 99)).is_empty())       # other layers of that cell stay
+                self.assertEqual(cell.shapes(layout.layer(68, 99)).is_empty(), own)
+
+    def test_density_counts_both_sky130_fill_layers(self):
+        process = density.PROCESSES["sky130A"]
+        for pair in ((36, 28), (68, 99)):
+            layout, top = layout_with([(pair, [(0, 0, 100, 40)])])
+            self.assertAlmostEqual(density.measure(kdb, layout, top, process, "met1")[0][0].lowest, 0.4)
+
+
 class AssessTest(unittest.TestCase):
     def assess(self, **changes):
         report = {"error": None, "problems": [], "summary": "5 fill shapes on 2 layers",
