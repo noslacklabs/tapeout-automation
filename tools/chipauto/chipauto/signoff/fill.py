@@ -179,7 +179,8 @@ def top_up(kdb, layout, top, pdk: str, gaps: dict[str, tuple[float, ...]], area,
         note, before = "the PDK's fill", shortfall(rows, MARGIN)
         if name in gaps and shortfall(rows, TRIGGER):
             index = layout.layer(*rule.fill)
-            kept = [(c, c.shapes(index).dup()) for c in layout.each_cell()
+            # Plain polygons, not Shapes.dup(): KLayout 0.30.14 often crashes when such a copy is freed.
+            kept = [(c, [s.polygon for s in c.shapes(index).each()]) for c in layout.each_cell()
                     if c.cell_index() not in old and not c.shapes(index).is_empty()]
             for cell, _ in kept:
                 cell.shapes(index).clear()
@@ -204,8 +205,9 @@ def top_up(kdb, layout, top, pdk: str, gaps: dict[str, tuple[float, ...]], area,
                     layout.delete_cell(index_)
             else:
                 layout.delete_cell(own.cell_index())
-                for cell, shapes_ in kept:
-                    cell.shapes(index).insert(shapes_)
+                for cell, polygons in kept:
+                    for polygon in polygons:
+                        cell.shapes(index).insert(polygon)
         if rows:
             shares = f"{min(r.lowest for r in rows):.1%} to {max(r.highest for r in rows):.1%}"
             lines.append(f"{name}: {shares} covered, {note}" + ("" if all(r.ok for r in rows) else ", still outside a limit"))
