@@ -19,18 +19,29 @@ twice the duty value out of 32. It runs on the RTL and on the routed netlist, wi
 Two more open designs with self-checking testbenches. Each has one project file per open process:
 `chip-ihp-sg13g2.toml`, `chip-sky130A.toml` and `chip-gf180mcuD.toml`.
 
-| Project | Design | IHP SG13G2 (30 Dec 2026, cloud Linux) |
-|---|---|---|
-| [uart-fifo](../projects/uart-fifo) | UART with 8-byte transmit and receive FIFOs, four files | exit 0, 24 required checks; 210 × 210 µm die, worst setup slack 12.6 ns, worst hold slack 0.11 ns |
-| [spi-regs](../projects/spi-regs) | SPI peripheral with eight registers, PWM and GPIO | exit 0, 24 required checks; 175 × 175 µm die, worst setup slack 12.9 ns, worst hold slack 0.12 ns |
+- [uart-fifo](../projects/uart-fifo): a UART with 8-byte transmit and receive FIFOs, four files.
+- [spi-regs](../projects/spi-regs): an SPI peripheral with eight registers, PWM and GPIO.
+
+Results on 30 December 2026: all six build with exit 0 and 24 of 24 required checks.
+
+| Project | Process | Die | Worst setup slack | Worst hold slack | Density limits missed, no fill |
+|---|---|---:|---:|---:|---:|
+| uart-fifo | IHP SG13G2 | 210 × 210 µm | 12.646 ns | 0.113 ns | 12 of 16 |
+| uart-fifo | sky130A | 170 × 170 µm | 9.457 ns | 0.107 ns | 12 of 14 |
+| uart-fifo | gf180mcuD | 280 × 280 µm | 3.302 ns | 0.284 ns | 4 of 6 |
+| spi-regs | IHP SG13G2 | 175 × 175 µm | 12.867 ns | 0.119 ns | 12 of 16 |
+| spi-regs | sky130A | 130 × 130 µm | 11.123 ns | 0.104 ns | 12 of 14 |
+| spi-regs | gf180mcuD | 210 × 210 µm | 4.733 ns | 0.239 ns | 5 of 6 |
+
+The last column is the [density check](signoff-checks.md#layer-density-30-dec-2026), which warns until fill metal is added.
 
 ```bash
 chipauto build projects/uart-fifo/chip-ihp-sg13g2.toml
 chipauto build projects/spi-regs/chip-ihp-sg13g2.toml
 ```
 
-- The sky130 and gf180 files have **not been through layout yet**: their RTL tests pass, and so does the netlist
-  mapped to each process's cells, but the die sizes are estimates.
+- `uart-fifo` on sky130 and gf180 and `spi-regs` on sky130 set `SYNTH_ABC_BUFFERING = true`. Without it one weak driver
+  goes over the cell library's slew and capacitance limits, and `timing_limits` fails.
 - `tools/chipauto/tests/test_examples.py` plants 34 bugs in the RTL, one at a time, and requires the testbenches to
   catch every one. It runs wherever Icarus Verilog is found.
 - `spi-regs` sets `CTS_CLK_MAX_WIRE_LENGTH = 40` on IHP. Without it one clock buffer drives 16 loads against a limit

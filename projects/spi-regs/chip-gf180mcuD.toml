@@ -1,5 +1,5 @@
 # SPI peripheral with registers. sclk, cs_n, mosi and gpi are asynchronous and synchronised inside; sclk is data here, not a clock.
-# gf180mcu. The die size is an estimate from the mapped cell area; this project has not been through layout yet.
+# gf180mcu. Built with LibreLane 3.0.19 on Dec 30, 2026: every required check passes.
 schema_version = 1
 
 [project]

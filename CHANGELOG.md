@@ -89,8 +89,7 @@ STA uses the estimate and says so. `parasitic_validation` keeps its own verdict.
   or gf180mcuD ([signoff checks](docs/signoff-checks.md#layer-density-30-dec-2026)). Not part of `chipauto build`
   yet, and ChipAuto does not add fill metal yet.
 - Two larger open examples, `projects/uart-fifo` and `projects/spi-regs`, with 34 planted bugs that their
-  testbenches catch. Both build with exit 0 on IHP SG13G2; their sky130 and gf180 files have not been through
-  layout yet ([acceptance projects](docs/acceptance.md#larger-examples)).
+  testbenches catch. Both build with exit 0 on all three open processes ([acceptance projects](docs/acceptance.md#larger-examples)).
 
 - `datasets/seed-v2`: 184 checked decisions (209 with unverified ones) from 115 agent sessions on ten public
   designs, eight of them new in `scripts/seed-designs` with specs, RTL and self-checking testbenches;

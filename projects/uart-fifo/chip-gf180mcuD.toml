@@ -1,5 +1,5 @@
 # UART with 8-byte FIFOs. rxd is asynchronous and synchronised inside; its delay here only bounds the first flip-flop.
-# gf180mcu. The die size is an estimate from the mapped cell area; this project has not been through layout yet.
+# gf180mcu. Built with LibreLane 3.0.19 on Dec 30, 2026: every required check passes.
 schema_version = 1
 
 [project]
@@ -46,6 +46,10 @@ outputs = [
 [floorplan]
 die_um = [280.0, 280.0]
 target_density_pct = 55.0
+
+# Buffer heavily loaded nets in synthesis: without it one weak driver goes over the cell library's slew and load limits.
+[librelane]
+SYNTH_ABC_BUFFERING = true
 
 [verification]
 rtl_tests = [{ testbench = "tb/uart_fifo_tb.v", expected_passes = 10, instance = "uart_fifo_tb.dut" }]
