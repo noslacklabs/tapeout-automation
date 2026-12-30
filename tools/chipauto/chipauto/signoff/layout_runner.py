@@ -8,8 +8,10 @@ import json
 from pathlib import Path
 import sys
 
-sys.path.append(str(Path(__file__).resolve().parents[2]))      # last: KLayout must find its own modules first
+# This checkout's chipauto, not one that a toolchain has installed. Then KLayout finds its own modules first again.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from chipauto.signoff import density, fill  # noqa: E402
+sys.path.pop(0)
 
 
 def run(plan: dict) -> dict:

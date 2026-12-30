@@ -83,9 +83,10 @@ def _gf180() -> Process:
 
 
 def _sky130() -> Process:
-    layers = {"FOM": Layer(((65, 20), (65, 44), (23, 28))), "li1": Layer(((67, 20), (56, 28)))}
+    # Fill has two sets of layer numbers in sky130A.tech. generate_fill.py writes the second one, datatype 99.
+    layers = {"FOM": Layer(((65, 20), (65, 44), (23, 28), (65, 99))), "li1": Layer(((67, 20), (56, 28), (67, 99)))}
     fill = {"met1": (68, 36), "met2": (69, 41), "met3": (70, 34), "met4": (71, 51), "met5": (72, 59)}
-    layers |= {name: Layer(((drawn, 20), (dummy, 28))) for name, (drawn, dummy) in fill.items()}
+    layers |= {name: Layer(((drawn, 20), (dummy, 28), (drawn, 99))) for name, (drawn, dummy) in fill.items()}
     limits = {"FOM": (0.33, 0.57), "li1": (0.35, 0.60), "met5": (0.45, 0.76)}
     rules = []
     for name in layers:

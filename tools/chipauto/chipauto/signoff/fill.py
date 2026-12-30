@@ -1,14 +1,14 @@
 """Layer fill: legal fill rectangles for a layer, and a check that a fill step added fill and nothing else.
 
 Fill is unconnected metal (or active, or poly) that brings a layer's density up to what polishing needs. The
-process's own fill script runs first, inside the flow (``targets/librelane/fill_ihp.py`` for IHP). ``bars`` is for
-the layers that script leaves outside a density limit.
+process's own fill script runs first, inside the flow (``targets/librelane/fill_*.py``). ``top_up`` then uses ``bars``
+for the layers that script leaves outside a density limit.
 
 ``check_fill`` compares the layout before and after:
 
 * every layer that is not a fill layer must be unchanged, shape for shape, and existing fill must still be there;
-* added fill must keep the process's fill rules (width, spacing, distance to drawn shapes), where they are listed
-  here. The IHP deck run by the flow checks only two of them.
+* added fill must keep the process's fill rules (width, spacing, distance to drawn shapes) listed here. The IHP deck
+  run by the flow checks only two of them, the sky130 deck none, the gf180mcu deck all but the width.
 
 It says nothing about timing. Extraction reads the routed DEF, which has no fill, so the added capacitance is in no
 report: ``FILL_BLOCKER`` records that in every filled build.
@@ -20,42 +20,76 @@ from pathlib import Path
 
 FILL_BLOCKER = ("fill: extraction reads the DEF, which has no fill, so timing does not include the capacitance that "
                 "fill adds to nearby wires")
+TRIGGER, MARGIN = 0.005, 0.01      # replace fill that is not this far inside a density limit; aim this far inside
+
+
+Pair = tuple[int, int]
 
 
 @dataclass(frozen=True)
 class FillRule:
     """Rules for one fill layer, in micrometres. Widths hold in both directions."""
-    fill: tuple[int, int]
-    drawn: tuple[int, int]
+    fill: Pair
+    drawn: tuple[Pair, ...]
     minimum: float
     maximum: float
     space: float             # fill to fill
     distance: float          # fill to drawn shapes of the same layer
-    transistor: float        # fill to bipolar transistors (TRANS)
-    block: tuple[tuple[int, int], ...] = ()   # layers that keep fill out
+    others: tuple[tuple[Pair, float], ...] = ()   # distance to shapes of other layers, which fill may not touch either
+    block: tuple[Pair, ...] = ()                  # layers that keep fill out
 
 
 def _ihp() -> dict[str, FillRule]:
-    """SG13G2 layout rules, rev. 0.4: sections 5.6, 5.9, 5.18, 5.23 and 5.26."""
-    rules = {"Activ": FillRule((1, 22), (1, 0), 1.0, 5.0, 0.42, 0.42, 1.0, ((1, 23),)),
-             "GatPoly": FillRule((5, 22), (5, 0), 0.7, 5.0, 0.8, 1.1, 1.1, ((5, 23),))}
+    """SG13G2 layout rules, rev. 0.4: sections 5.6, 5.9, 5.18, 5.23 and 5.26. 26/0 marks bipolar transistors."""
+    def rule(n, low, high, space, distance, trans, block):
+        return FillRule((n, 22), ((n, 0),), low, high, space, distance, (((26, 0), trans),), block)
+    rules = {"Activ": rule(1, 1.0, 5.0, 0.42, 0.42, 1.0, ((1, 23),)), "GatPoly": rule(5, 0.7, 5.0, 0.8, 1.1, 1.1, ((5, 23),))}
     for i, n in enumerate((8, 10, 30, 50, 67), 1):
-        rules[f"Metal{i}"] = FillRule((n, 22), (n, 0), 1.0, 5.0, 0.42, 0.42, 1.0, ((n, 23), (n, 24), (160, 0)))
+        rules[f"Metal{i}"] = rule(n, 1.0, 5.0, 0.42, 0.42, 1.0, ((n, 23), (n, 24), (160, 0)))
     for i, n in enumerate((126, 134), 1):
-        rules[f"TopMetal{i}"] = FillRule((n, 22), (n, 0), 5.0, 10.0, 3.0, 3.0, 4.9, ((n, 23), (n, 24), (160, 0)))
+        rules[f"TopMetal{i}"] = rule(n, 5.0, 10.0, 3.0, 3.0, 4.9, ((n, 23), (n, 24), (160, 0)))
     return rules
 
 
-RULES = {"ihp-sg13g2": _ihp()}
-IHP_TRANS = (26, 0)
+def _sky130() -> dict[str, FillRule]:
+    """The sizes and distances of the "wafflefill" style in open_pdks' sky130A-GDS.tech, which draws the PDK's fill.
 
-# Layers a fill step may add shapes to. sky130 and gf180mcu: numbers from the open_pdks Magic technology files
-# (sky130A.tech FOMFILL to MET5FILL; gf180mcu datatype 4 of COMP, Poly2 and the metals).
-FILL_LAYERS = {
-    "ihp-sg13g2": frozenset(r.fill for r in RULES["ihp-sg13g2"].values()),
-    "sky130A": frozenset((n, 28) for n in (23, 28, 56, 36, 41, 34, 51, 59)),
-    "gf180mcuD": frozenset((n, 4) for n in (22, 30, 34, 36, 42, 46, 81, 53)),
-}
+    The widths are 10 nm under the nominal sizes, because the style's shrink steps let such shapes through.
+    No deck in the PDK checks fill rules, so these say "like the PDK's own fill", not "confirmed by the foundry".
+    """
+    diff, poly, pad = ((65, 20), (65, 44)), (66, 20), (76, 20)
+    rules = {
+        "FOM": FillRule((65, 99), diff, 0.49, 4.08, 0.4, 0.5, ((poly, 0.5), ((66, 99), 0.3)), ((65, 98),)),
+        "poly": FillRule((66, 99), (poly,), 0.47, 0.72, 0.36, 1.0, tuple((d, 1.0) for d in diff), ((66, 98),)),
+        "li1": FillRule((67, 99), ((67, 20),), 0.57, 3.0, 0.3, 0.5, tuple((d, 0.2) for d in (*diff, poly)), ((67, 98),))}
+    for name, n, low, high, space, distance, others in (
+            ("met1", 68, 0.29, 2.0, 0.2, 0.3, ((pad, 0.3),)), ("met2", 69, 0.29, 2.0, 0.2, 0.3, ((pad, 0.3),)),
+            ("met3", 70, 0.49, 2.0, 0.3, 0.4, ((pad, 0.4), ((89, 44), 1.34))),          # 89/44, 97/44: MiM capacitors
+            ("met4", 71, 0.49, 2.0, 0.3, 0.4, ((pad, 5.5), ((97, 44), 1.34))), ("met5", 72, 2.99, 5.0, 1.6, 3.0, ((pad, 3.0),))):
+        rules[name] = FillRule((n, 99), ((n, 20),), low, high, space, distance, others, ((n, 98),))
+    return rules
+
+
+def _gf180() -> dict[str, FillRule]:
+    """GF180MCU design manual 13.1 to 13.3 (DCF, DPF, DM), 5-metal options; spaces are the manual's values for DRC.
+
+    The distance of active and poly fill to well edges and markers is left to the PDK's deck, which filled builds run
+    with its fill rules on.
+    """
+    comp, poly = (22, 0), (30, 0)
+    metals = (34, 36, 42, 46, 81)
+    rules = {"COMP": FillRule((22, 4), (comp,), 5.0, 5.0, 1.9, 3.5, ((poly, 1.5),)),
+             "Poly2": FillRule((30, 4), (poly,), 5.6, 5.6, 1.1, 5.0, ((comp, 3.2),))}
+    keep_out = tuple((pair, 6.0) for pair in ((75, 0), (220, 0), (96, 1), (152, 5), (122, 5), (173, 5)))     # DM.8
+    for i, n in enumerate(metals):
+        beside = (poly if i == 0 else (metals[i - 1], 0), *(((metals[i + 1], 0),) if i < 4 else ()))         # DM.4 to DM.7
+        rules[f"Metal{i + 1}"] = FillRule((n, 4), ((n, 0),), 2.0, 2.0, 0.98, 2.0, (*((p, 1.0) for p in beside), *keep_out))
+    return rules
+
+
+RULES = {"ihp-sg13g2": _ihp(), "sky130A": _sky130(), "gf180mcuD": _gf180()}
+# Layers a fill step may add shapes to.
+FILL_LAYERS = {pdk: frozenset(r.fill for r in rules.values()) for pdk, rules in RULES.items()}
 
 
 def _region(kdb, layout, cell, pairs):
@@ -78,8 +112,8 @@ def bars(kdb, layout, cell, rule: FillRule, box, gap_um: float):
     gap, low, high = max(um(gap_um), um(rule.space)), um(rule.minimum), um(rule.maximum)
     half = gap // 2
     blocked = kdb.Region()
-    for pairs, away in (((rule.drawn, rule.fill), max(um(rule.distance), um(rule.space))), (rule.block, 0),
-                        ((IHP_TRANS,), um(rule.transistor))):
+    for pairs, away in (((*rule.drawn, rule.fill), max(um(rule.distance), um(rule.space))), (rule.block, 0),
+                        *(((pair,), um(away)) for pair, away in rule.others)):
         blocked += _region(kdb, layout, cell, pairs).sized(max(away - half, 0), 2)
     left = (kdb.Region(box.enlarged(half, half)) - blocked).merged()
     placed = kdb.Region()
@@ -114,7 +148,68 @@ def _cuts(start: int, stop: int, need: int, most: int, grid: int) -> list[tuple[
     count = -(-length // most)
     edges = [start + length * i // count // grid * grid for i in range(count)] + [stop]
     pieces = [(a, min(b, a + most)) for a, b in zip(edges, edges[1:])]
-    return pieces if all(b - a >= need for a, b in pieces) else [(start, start + most // grid * grid)]
+    if all(b - a >= need for a, b in pieces):
+        return pieces
+    # Between two counts: as many of the longest pieces as fit, side by side.
+    most = most // grid * grid
+    return [(start + most * i, start + most * (i + 1)) for i in range(length // most)]
+
+
+def shortfall(rows, margin: float) -> float:
+    """How far the worst windows are outside their limits, in total, aiming ``margin`` inside each limit."""
+    total = 0.0
+    for r in rows:
+        if r.minimum is not None:
+            total += max(0.0, r.minimum + margin - r.lowest)
+        if r.maximum is not None:
+            total += max(0.0, r.highest - (r.maximum - margin))
+    return total
+
+
+def top_up(kdb, layout, top, pdk: str, gaps: dict[str, tuple[float, ...]], area, old: set[int]) -> list[str]:
+    """Replace the PDK's fill on layers that miss a density limit, where ``bars`` comes closer.
+
+    ``gaps``: spacings to try per layer, widest first. ``area(name)``: box to fill. ``old``: indices of the cells that
+    were there before the PDK's fill. Returns a line per layer.
+    """
+    from . import density
+    process, lines = density.PROCESSES[pdk], []
+    for name, rule in RULES[pdk].items():
+        rows, _ = density.measure(kdb, layout, top, process, name)
+        note, before = "the PDK's fill", shortfall(rows, MARGIN)
+        if name in gaps and shortfall(rows, TRIGGER):
+            index = layout.layer(*rule.fill)
+            kept = [(c, c.shapes(index).dup()) for c in layout.each_cell()
+                    if c.cell_index() not in old and not c.shapes(index).is_empty()]
+            for cell, _ in kept:
+                cell.shapes(index).clear()
+            own = layout.create_cell(f"CHIPAUTO_FILL_{name}")
+            top.insert(kdb.CellInstArray(own.cell_index(), kdb.Trans()))
+            shapes, best = own.shapes(index), None
+            for gap in gaps[name]:
+                shapes.clear()
+                found = bars(kdb, layout, top, rule, area(name), gap)
+                shapes.insert(found)
+                tried, _ = density.measure(kdb, layout, top, process, name)
+                score = shortfall(tried, MARGIN)
+                if best is None or score < best[0]:
+                    best = (score, found, gap, tried)
+                if score == 0:
+                    break
+            shapes.clear()
+            if best[0] < before:
+                shapes.insert(best[1])
+                rows, note = best[3], f"chipauto's fill, {best[2]:g} um apart"
+                for index_ in [c.cell_index() for c, _ in kept if c.is_empty()]:
+                    layout.delete_cell(index_)
+            else:
+                layout.delete_cell(own.cell_index())
+                for cell, shapes_ in kept:
+                    cell.shapes(index).insert(shapes_)
+        if rows:
+            shares = f"{min(r.lowest for r in rows):.1%} to {max(r.highest for r in rows):.1%}"
+            lines.append(f"{name}: {shares} covered, {note}" + ("" if all(r.ok for r in rows) else ", still outside a limit"))
+    return lines
 
 
 def _texts(layout, cell, index) -> list[str]:
@@ -166,18 +261,23 @@ def compare(before: Path, after: Path, pdk: str, top: str) -> tuple[list[str], s
 def _illegal(kdb, layout, rule: FillRule, added) -> list[str]:
     um = lambda value: round(value / layout.dbu)  # noqa: E731
     cell, found = layout.top_cell(), []
+
+    def beside(pair, away):
+        shapes = _region(kdb, layout, cell, (pair,))
+        return added.separation_check(shapes, um(away)).count() + added.interacting(shapes).count()
+
     everything = _region(kdb, layout, cell, (rule.fill,))
     narrow = added.width_check(um(rule.minimum)).count()
     wide = sum(1 for p in added.each() if max(p.bbox().width(), p.bbox().height()) > um(rule.maximum))
     close = everything.space_check(um(rule.space)).count()
-    near = added.separation_check(_region(kdb, layout, cell, (rule.drawn,)), um(rule.distance)).count()
-    touching = added.interacting(_region(kdb, layout, cell, (rule.drawn, *rule.block))).count()
-    bipolar = added.separation_check(_region(kdb, layout, cell, (IHP_TRANS,)), um(rule.transistor)).count()
+    near = added.separation_check(_region(kdb, layout, cell, rule.drawn), um(rule.distance)).count()
+    touching = added.interacting(_region(kdb, layout, cell, (*rule.drawn, *rule.block))).count()
     for number, words in ((narrow, f"narrower than {rule.minimum:g} um"), (wide, f"longer than {rule.maximum:g} um"),
                           (close, f"closer than {rule.space:g} um to other fill"),
                           (near, f"closer than {rule.distance:g} um to drawn shapes"),
                           (touching, "on drawn shapes or in a no-fill area"),
-                          (bipolar, f"closer than {rule.transistor:g} um to a bipolar transistor")):
+                          *((beside(pair, away), f"on or closer than {away:g} um to layer {pair[0]}/{pair[1]}")
+                            for pair, away in rule.others)):
         if number:
             found.append(f"{number} fill edges or shapes {words}")
     return found

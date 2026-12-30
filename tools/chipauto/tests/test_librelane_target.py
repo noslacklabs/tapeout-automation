@@ -409,15 +409,15 @@ class LibreLaneProjectTests(unittest.TestCase):
 
     def test_fill_adds_the_step_of_the_process(self):
         filled = PROJECT.replace("target_density_pct = 50.0", "target_density_pct = 50.0\nfill = true")
-        for pdk, step, own in (("ihp-sg13g2", "KLayout.Filler", True), ("sky130A", "Magic.Filler", False),
-                               ("gf180mcuD", "KLayout.Filler", False)):
+        for pdk, script in (("ihp-sg13g2", "fill_ihp.py"), ("sky130A", "fill_pdk.py"), ("gf180mcuD", "fill_pdk.py")):
             with self.subTest(pdk):
                 config = load_project(self.write(filled.replace('pdk = "ihp-sg13g2"', f'pdk = "{pdk}"'))).librelane_config(("/x.v",), "/x.sdc")
-                self.assertEqual(config["meta"]["substituting_steps"], {"+Checker.XOR": step})
+                self.assertEqual(config["meta"]["substituting_steps"], {"+Checker.XOR": "KLayout.Filler"})
                 self.assertTrue(config["MAGIC_EXT_USE_GDS"])
-                self.assertEqual("KLAYOUT_FILLER_SCRIPT" in config, own)
-                if own:
-                    self.assertTrue(Path(config["KLAYOUT_FILLER_SCRIPT"]).is_file())
+                self.assertEqual(Path(config["KLAYOUT_FILLER_SCRIPT"]).name, script)
+                self.assertTrue(Path(config["KLAYOUT_FILLER_SCRIPT"]).is_file())
+                self.assertEqual(config.get("KLAYOUT_FILLER_DEFINES"), None if script == "fill_ihp.py" else {"pdk": pdk})
+                self.assertEqual(config.get("KLAYOUT_DRC_DEFINES", {}).get("dummy"), "true" if pdk == "gf180mcuD" else None)
         with self.assertRaises(ProjectError):
             load_project(self.write(filled.replace("fill = true", 'fill = "yes"')))
 

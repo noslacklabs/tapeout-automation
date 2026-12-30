@@ -18,10 +18,6 @@ from .pdks import PROCESSES, Process
 
 SCHEMA_VERSION = 1
 
-# The LibreLane step that adds layer fill. IHP's gets chipauto's script; the other two run the script their PDK names
-# and have not been tried yet.
-FILL_STEPS = {"ihp-sg13g2": "KLayout.Filler", "sky130A": "Magic.Filler", "gf180mcuD": "KLayout.Filler"}
-
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_$]*\Z")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*\Z")
 _VAR = re.compile(r"[A-Z][A-Z0-9_]*\Z")
@@ -240,11 +236,14 @@ class LibreLaneProject:
         config.update(self.process.config)
         if self.floorplan.fill:
             # After the two streamed layouts are compared, before DRC and extraction, so both see the filled layout.
-            config["meta"] = {"version": 2, "flow": "Classic",
-                              "substituting_steps": {"+Checker.XOR": FILL_STEPS[self.pdk]}}
+            config["meta"] = {"version": 2, "flow": "Classic", "substituting_steps": {"+Checker.XOR": "KLayout.Filler"}}
             config["MAGIC_EXT_USE_GDS"] = True
-            if self.pdk == "ihp-sg13g2":
-                config["KLAYOUT_FILLER_SCRIPT"] = str(Path(__file__).resolve().with_name("fill_ihp.py"))
+            ihp = self.pdk == "ihp-sg13g2"
+            config["KLAYOUT_FILLER_SCRIPT"] = str(Path(__file__).resolve().with_name("fill_ihp.py" if ihp else "fill_pdk.py"))
+            if not ihp:
+                config["KLAYOUT_FILLER_DEFINES"] = {"pdk": self.pdk}
+            if self.pdk == "gf180mcuD":            # the deck's fill rules are off unless asked for
+                config["KLAYOUT_DRC_DEFINES"] = {**config["KLAYOUT_DRC_DEFINES"], "dummy": "true"}
         return config
 
 
