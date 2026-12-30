@@ -1,0 +1,51 @@
+# SPI peripheral with registers. sclk, cs_n, mosi and gpi are asynchronous and synchronised inside; sclk is data here, not a clock.
+# sky130. The die size is an estimate from the mapped cell area; this project has not been through layout yet.
+schema_version = 1
+
+[project]
+name = "spi-regs-sky130A"
+top = "spi_regs"
+sources = ["rtl/spi_regs.v"]
+
+[technology]
+id = "librelane"
+pdk = "sky130A"
+mode = "development"
+
+[clock]
+port = "clk"
+period_ns = 20.0
+transition_ns = 0.15
+uncertainty_ns = 0.25
+
+[reset]
+port = "rst_n"
+kind = "synchronous"
+active = "low"
+
+[io]
+input_transition_ns = 0.2
+inputs = [
+    { port = "rst_n", min_ns = 1.0, max_ns = 4.0 },
+    { port = "sclk", min_ns = 1.0, max_ns = 4.0 },
+    { port = "cs_n", min_ns = 1.0, max_ns = 4.0 },
+    { port = "mosi", min_ns = 1.0, max_ns = 4.0 },
+    { port = "gpi", width = 8, min_ns = 1.0, max_ns = 4.0 },
+]
+outputs = [
+    { port = "miso", min_ns = 1.0, max_ns = 4.0, load_pf = 0.033 },
+    { port = "miso_oe", min_ns = 1.0, max_ns = 4.0, load_pf = 0.033 },
+    { port = "gpo", width = 8, min_ns = 1.0, max_ns = 4.0, load_pf = 0.033 },
+    { port = "pwm", min_ns = 1.0, max_ns = 4.0, load_pf = 0.033 },
+]
+
+[floorplan]
+die_um = [130.0, 130.0]
+target_density_pct = 55.0
+
+[verification]
+rtl_tests = [{ testbench = "tb/spi_regs_tb.v", expected_passes = 10, instance = "spi_regs_tb.dut" }]
+
+[build]
+root = "builds"
+timeout_seconds = 3600.0

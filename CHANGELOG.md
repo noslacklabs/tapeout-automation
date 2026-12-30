@@ -4,6 +4,13 @@
 
 ### Added
 
+- `python -m chipflow.signoff.density`: layer density of a finished GDS against the limits of IHP SG13G2, sky130A
+  or gf180mcuD ([signoff checks](docs/signoff-checks.md#layer-density-30-dec-2026)). Not part of `chipflow build`
+  yet, and chipflow does not add fill metal yet.
+- Two larger open examples, `projects/uart-fifo` and `projects/spi-regs`, with 34 planted bugs that their
+  testbenches catch. Both build with exit 0 on IHP SG13G2; their sky130 and gf180 files have not been through
+  layout yet ([acceptance projects](docs/acceptance.md#larger-examples)).
+
 - `datasets/seed-v2`: 184 checked decisions (209 with unverified ones) from 115 agent sessions on ten public
   designs, eight of them new in `scripts/seed-designs` with specs, RTL and self-checking testbenches;
   `scripts/seed_runs.py --set designs` plants die, clock, hold, density and RTL problems through the guided flow.

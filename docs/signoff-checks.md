@@ -37,6 +37,29 @@ Every timing message says which parasitics fed it. OpenSTA runs once per corner 
   but have **not run on the kit yet**. The S8 core-level STA is new evidence, not a reproduction of the
   project-specific full-chip run that found the input hold failures.
 
+## Layer density (30 Dec 2026)
+
+`chipflow.signoff.density` measures how much of the area each layer covers in a finished GDS and compares it with
+the limits of the process, for `ihp-sg13g2`, `sky130A` and `gf180mcuD`. It is a separate command for now, not a
+stage of `chipflow build`, and needs the `klayout` Python package:
+
+```bash
+python -m chipflow.signoff.density chip.gds --pdk ihp-sg13g2 --top uart_fifo --die-um 210 210
+```
+
+| Scope | Outside a limit | Use it for |
+|---|---|---|
+| `macro` (default) | WARN, exit 0 | a layout that will be placed on a larger die, where fill and the neighbours change the numbers |
+| `die` | FAIL, exit 1 | the whole chip, fill included |
+
+A missing or cut-off file, a wrong top cell, no shapes or another die size is NOT RUN (exit 2).
+
+- chipflow does not add fill metal yet, so layouts it builds are expected to WARN: 12 of 16 IHP limits on both
+  `uart-fifo` and `spi-regs`. Fill has to be added before a layout goes to a foundry.
+- On those two layouts the check gives the same flags and densities as IHP's own KLayout density deck, and it
+  agrees with all 12 of gf180mcu's own pass and fail test layouts (`CHIPFLOW_TEST_GF180_DENSITY` points the tests
+  at them). The sky130 limits have only been tested on generated layouts.
+
 ## Simulation (19 Dec 2026)
 
 `chipflow.signoff.sim` runs Icarus Verilog for every target; `python -I -m chipflow.signoff.simrun plan.json`

@@ -1,0 +1,55 @@
+# UART with 8-byte FIFOs. rxd is asynchronous and synchronised inside; its delay here only bounds the first flip-flop.
+# gf180mcu. The die size is an estimate from the mapped cell area; this project has not been through layout yet.
+schema_version = 1
+
+[project]
+name = "uart-fifo-gf180mcuD"
+top = "uart_fifo"
+sources = ["rtl/sync_fifo.v", "rtl/uart_tx.v", "rtl/uart_rx.v", "rtl/uart_fifo.v"]
+
+[technology]
+id = "librelane"
+pdk = "gf180mcuD"
+mode = "development"
+
+[clock]
+port = "clk"
+period_ns = 20.0
+transition_ns = 0.15
+uncertainty_ns = 0.25
+
+[reset]
+port = "rst_n"
+kind = "synchronous"
+active = "low"
+
+[io]
+input_transition_ns = 0.2
+inputs = [
+    { port = "rst_n", min_ns = 1.0, max_ns = 4.0 },
+    { port = "clks_per_bit", width = 12, min_ns = 1.0, max_ns = 4.0 },
+    { port = "tx_data", width = 8, min_ns = 1.0, max_ns = 4.0 },
+    { port = "tx_valid", min_ns = 1.0, max_ns = 4.0 },
+    { port = "rxd", min_ns = 1.0, max_ns = 4.0 },
+    { port = "rx_ready", min_ns = 1.0, max_ns = 4.0 },
+    { port = "clear_errors", min_ns = 1.0, max_ns = 4.0 },
+]
+outputs = [
+    { port = "tx_ready", min_ns = 1.0, max_ns = 4.0, load_pf = 0.073 },
+    { port = "txd", min_ns = 1.0, max_ns = 4.0, load_pf = 0.073 },
+    { port = "rx_data", width = 8, min_ns = 1.0, max_ns = 4.0, load_pf = 0.073 },
+    { port = "rx_valid", min_ns = 1.0, max_ns = 4.0, load_pf = 0.073 },
+    { port = "rx_overrun", min_ns = 1.0, max_ns = 4.0, load_pf = 0.073 },
+    { port = "rx_frame_error", min_ns = 1.0, max_ns = 4.0, load_pf = 0.073 },
+]
+
+[floorplan]
+die_um = [280.0, 280.0]
+target_density_pct = 55.0
+
+[verification]
+rtl_tests = [{ testbench = "tb/uart_fifo_tb.v", expected_passes = 10, instance = "uart_fifo_tb.dut" }]
+
+[build]
+root = "builds"
+timeout_seconds = 3600.0

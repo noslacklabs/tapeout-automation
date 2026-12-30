@@ -61,7 +61,7 @@ Details: [LibreLane target](docs/librelane-target.md), [signoff checks](docs/sig
 | Path | What it holds |
 |---|---|
 | `tools/chipflow/chipflow/` | the engine: CLI, runner and result contract (`runner/`), shared signoff (`signoff/`), targets (`targets/<id>/`), `init` (`scaffold.py`), `report` (`report.py`), installers (`install.py`) |
-| `projects/` | `counter-ihp`, `pwm-ihp` (LibreLane); `counter-scl`, `pwm-scl`, `s8` (SCL); see [acceptance projects](docs/acceptance.md) |
+| `projects/` | `counter-ihp`, `pwm-ihp`, `uart-fifo`, `spi-regs` (LibreLane); `counter-scl`, `pwm-scl`, `s8` (SCL); see [acceptance projects](docs/acceptance.md) |
 | `nix/`, `scripts/setup-open-toolchain.sh`, `docker/` | the pinned open toolchain: Nix flake, hash-locked LibreLane requirements, setup script, Dockerfile |
 | `toolchains/` | example toolchain files; your `toolchains/local*.toml` stays out of git |
 | `reference/`, `docs/milestone-*.md` | evidence and history of the SCL milestones |
